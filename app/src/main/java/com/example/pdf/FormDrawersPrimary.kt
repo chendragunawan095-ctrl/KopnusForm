@@ -306,12 +306,19 @@ object FormDrawersPrimary {
     }
 
     fun drawTtuLandscape(ctx: PdfDrawContext) {
-        // A4 LANDSCAPE — TANDA TERIMA UANG
+        // A4 LANDSCAPE — TANDA TERIMA UANG (sized larger & balanced for wide roomy layout)
         val totalBersih = FormKeys.computeTotalBersihTtu(ctx.payload)
         if (totalBersih > 0L) {
-            ctx.drawText(IndoFormat.formatRupiah(totalBersih), 0.238f, 0.123f, sizePt = 10.5f, maxWidthN = 0.14f, bold = true)
+            ctx.drawText(
+                IndoFormat.formatRupiah(totalBersih),
+                0.238f,
+                0.123f,
+                sizePt = 13.5f,
+                maxWidthN = 0.128f,
+                bold = true
+            )
         }
-        ctx.drawText(ctx.get(FormKeys.NO_PK), 0.155f, 0.165f, sizePt = 9.5f, maxWidthN = 0.30f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.NO_PK), 0.155f, 0.165f, sizePt = 13.5f, maxWidthN = 0.45f, bold = true)
 
         val rows = listOf(
             FormKeys.PLAFON to 0.203f,
@@ -331,27 +338,27 @@ object FormDrawersPrimary {
                 if (amt > 0L) IndoFormat.formatRupiah(amt) else "-",
                 0.312f,
                 ny,
-                sizePt = 10.0f,
-                maxWidthN = 0.20f,
+                sizePt = if (key == FormKeys.PLAFON) 14.5f else 13.5f,
+                maxWidthN = 0.32f,
                 bold = key == FormKeys.PLAFON
             )
         }
 
-        // Giant Total Bersih Penerimaan
+        // Giant Total Bersih Penerimaan balanced to match the large printed "Rp."
         if (totalBersih > 0L) {
             ctx.drawText(
                 "${IndoFormat.formatRupiah(totalBersih)},-",
-                0.200f,
+                0.205f,
                 0.652f,
-                sizePt = 30.0f,
-                maxWidthN = 0.60f,
+                sizePt = 52.0f,
+                maxWidthN = 0.66f,
                 bold = true
             )
             ctx.drawText(
                 IndoFormat.terbilangRupiah(totalBersih),
                 0.175f,
                 0.703f,
-                sizePt = 10.2f,
+                sizePt = 13.5f,
                 maxWidthN = 0.72f,
                 bold = true
             )
@@ -360,24 +367,36 @@ object FormDrawersPrimary {
         // Kota & tanggal
         val kota = ctx.get(FormKeys.KOTA_SURAT)
         if (kota.isNotBlank() && !kota.equals("Muara Bungo", true)) {
-            ctx.eraseRect(0.095f, 0.790f, 0.240f, 0.818f)
-            ctx.drawText("$kota, ${IndoFormat.formatDateLong(ctx.get(FormKeys.TGL_SURAT))}", 0.100f, 0.808f, 9.2f, 0.26f)
+            ctx.eraseRect(0.095f, 0.788f, 0.240f, 0.818f)
+            ctx.drawText(
+                "$kota, ${IndoFormat.formatDateLong(ctx.get(FormKeys.TGL_SURAT))}",
+                0.100f,
+                0.808f,
+                sizePt = 12.5f,
+                maxWidthN = 0.34f
+            )
         } else {
-            ctx.drawText(IndoFormat.formatDateLong(ctx.get(FormKeys.TGL_SURAT)), 0.168f, 0.808f, 9.2f, 0.20f)
+            ctx.drawText(
+                IndoFormat.formatDateLong(ctx.get(FormKeys.TGL_SURAT)),
+                0.168f,
+                0.808f,
+                sizePt = 12.5f,
+                maxWidthN = 0.26f
+            )
         }
 
         // Signatures (AO menyerahkan, Kacab mengetahui, Nasabah menerima)
         ctx.drawRoleSignatureBox(FormKeys.SIG_AO, 0.100f, 0.848f, 0.220f, 0.910f, strokePt = 1.4f)
-        ctx.drawText(ctx.upper(FormKeys.PETUGAS_NAMA), 0.155f, 0.922f, 8.8f, 0.14f, bold = true, align = Paint.Align.CENTER)
+        ctx.drawText(ctx.upper(FormKeys.PETUGAS_NAMA), 0.155f, 0.922f, sizePt = 12.0f, maxWidthN = 0.20f, bold = true, align = Paint.Align.CENTER)
 
         ctx.drawRoleSignatureBox(FormKeys.SIG_KACAB, 0.312f, 0.848f, 0.442f, 0.910f, fallbackKey = "", strokePt = 1.4f)
         val mengetahui = ctx.upper(FormKeys.MENGETAHUI_NAMA)
         if (mengetahui.isNotBlank() && mengetahui != "JON EKA SAPUTRA") {
-            ctx.eraseRect(0.305f, 0.902f, 0.455f, 0.930f)
-            ctx.drawText("($mengetahui)", 0.378f, 0.922f, 8.8f, 0.16f, bold = true, align = Paint.Align.CENTER)
+            ctx.eraseRect(0.305f, 0.900f, 0.455f, 0.932f)
+            ctx.drawText("($mengetahui)", 0.378f, 0.922f, sizePt = 12.0f, maxWidthN = 0.20f, bold = true, align = Paint.Align.CENTER)
         }
 
         ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.675f, 0.848f, 0.815f, 0.910f, strokePt = 1.4f)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.742f, 0.922f, 8.8f, 0.18f, bold = true, align = Paint.Align.CENTER)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.742f, 0.922f, sizePt = 12.0f, maxWidthN = 0.22f, bold = true, align = Paint.Align.CENTER)
     }
 }

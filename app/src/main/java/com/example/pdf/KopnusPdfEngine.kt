@@ -21,7 +21,9 @@ data class GeneratedPageMeta(
     val pageIndex: Int,
     val formType: KopnusFormType,
     val formPageNumber: Int, // 1-indexed inside that form
-    val isLandscape: Boolean
+    val isLandscape: Boolean,
+    val pageKey: String = "${formType.code}_p${formPageNumber - 1}",
+    val elements: List<DrawnElementMeta> = emptyList()
 )
 
 data class GeneratedPdfBundle(
@@ -116,6 +118,8 @@ object KopnusPdfEngine {
 
                                     canvas.drawBitmap(bmp, null, dest, null)
 
+                                    val pageKey = "${form.code}_p$pageIdx"
+                                    val pageElements = mutableListOf<DrawnElementMeta>()
                                     val drawCtx = PdfDrawContext(
                                         canvas = canvas,
                                         dest = dest,
@@ -125,22 +129,27 @@ object KopnusPdfEngine {
                                         normalTypeface = normalTf,
                                         boldTypeface = boldTf,
                                         inkColor = activeInk.argb,
-                                        fontSizeMultiplier = activeFont.sizeMultiplier
+                                        fontSizeMultiplier = activeFont.sizeMultiplier,
+                                        pageKey = pageKey,
+                                        fieldAdjustments = calibration.getPageAdjustments(pageKey),
+                                        recordElements = pageElements
                                     )
                                     drawFormPage(form, pageIdx, drawCtx)
+                                    pageMetaList.add(
+                                        GeneratedPageMeta(
+                                            pageIndex = globalPageNum - 1,
+                                            formType = form,
+                                            formPageNumber = pageIdx + 1,
+                                            isLandscape = isLand,
+                                            pageKey = pageKey,
+                                            elements = pageElements
+                                        )
+                                    )
                                 } finally {
                                     bmp.recycle()
                                 }
 
                                 outputDoc.finishPage(outPage)
-                                pageMetaList.add(
-                                    GeneratedPageMeta(
-                                        pageIndex = globalPageNum - 1,
-                                        formType = form,
-                                        formPageNumber = pageIdx + 1,
-                                        isLandscape = isLand
-                                    )
-                                )
                                 globalPageNum++
                             }
                         }

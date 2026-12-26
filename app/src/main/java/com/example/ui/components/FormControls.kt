@@ -35,9 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.KopnusNavy
@@ -123,7 +127,8 @@ fun FormTextField(
     mono: Boolean = false,
     prefix: String? = null,
     suffix: String? = null,
-    maxLength: Int = 200
+    maxLength: Int = 200,
+    visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         OutlinedTextField(
@@ -144,6 +149,7 @@ fun FormTextField(
                 keyboardType = keyboardType,
                 capitalization = capitalization
             ),
+            visualTransformation = visualTransformation,
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = KopnusNavy,
@@ -167,6 +173,49 @@ fun FormTextField(
     }
 }
 
+/**
+ * Formats pure digit strings ("22000000") as Indonesian thousands-separated Rupiah
+ * ("22.000.000") purely at display time so the IME cursor never jumps while typing.
+ */
+private object RupiahVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val original = text.text
+        if (original.isEmpty()) {
+            return TransformedText(AnnotatedString(""), OffsetMapping.Identity)
+        }
+
+        val sb = StringBuilder(original.length + original.length / 3)
+        val origToTrans = IntArray(original.length + 1)
+        origToTrans[0] = 0
+
+        for (i in original.indices) {
+            sb.append(original[i])
+            origToTrans[i + 1] = sb.length
+            val remaining = original.length - 1 - i
+            if (remaining > 0 && remaining % 3 == 0) {
+                sb.append('.')
+            }
+        }
+
+        val transformed = sb.toString()
+        val offsetMapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                return origToTrans[offset.coerceIn(0, original.length)]
+            }
+
+            override fun transformedToOriginal(offset: Int): Int {
+                val safe = offset.coerceIn(0, transformed.length)
+                var digits = 0
+                for (i in 0 until safe) {
+                    if (transformed[i] != '.') digits++
+                }
+                return digits.coerceIn(0, original.length)
+            }
+        }
+        return TransformedText(AnnotatedString(transformed), offsetMapping)
+    }
+}
+
 @Composable
 fun FormRupiahField(
     label: String,
@@ -175,18 +224,26 @@ fun FormRupiahField(
     modifier: Modifier = Modifier,
     showTerbilang: Boolean = false
 ) {
-    val parsed = IndoFormat.parseLongSafe(rawDigits)
-    val formatted = if (parsed > 0L) IndoFormat.formatRupiah(parsed) else ""
+    val cleanDigits = rawDigits.filter { it.isDigit() }.take(15).let {
+        if (it.length > 1) it.trimStart('0').ifEmpty { "0" } else it
+    }
+    val parsed = IndoFormat.parseLongSafe(cleanDigits)
     val terbilangText = if (showTerbilang && parsed > 0L) IndoFormat.terbilangRupiah(parsed) else null
     FormTextField(
         label = label,
-        value = formatted,
-        onValueChange = { onDigitsChange(it.filter { ch -> ch.isDigit() }) },
+        value = cleanDigits,
+        onValueChange = { input ->
+            val digitsOnly = input.filter { ch -> ch.isDigit() }.take(15)
+            val normalized = if (digitsOnly.length > 1) digitsOnly.trimStart('0').ifEmpty { "0" } else digitsOnly
+            onDigitsChange(normalized)
+        },
         prefix = "Rp ",
         placeholder = "0",
         helperText = terbilangText,
         keyboardType = KeyboardType.Number,
         mono = true,
+        maxLength = 20,
+        visualTransformation = RupiahVisualTransformation,
         modifier = modifier
     )
 }

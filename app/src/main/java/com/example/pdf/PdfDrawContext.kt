@@ -5,13 +5,38 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import com.example.data.FieldAdjustment
 import com.example.model.FormKeys
 import com.example.util.IndoFormat
 import com.example.util.SignatureCodec
+import kotlin.math.roundToInt
+
+enum class DrawnElementKind(val label: String) {
+    TEXT("Teks"),
+    CHECK("Centang"),
+    BOXED_DIGITS("Angka Kotak"),
+    SIGNATURE("Tanda Tangan")
+}
+
+/**
+ * Normalized bounding box of an element actually drawn on an A4 PDF page,
+ * enabling interactive tap-to-select and drag-to-adjust manual positioning.
+ */
+data class DrawnElementMeta(
+    val key: String,
+    val label: String,
+    val kind: DrawnElementKind,
+    val leftN: Float,
+    val topN: Float,
+    val rightN: Float,
+    val bottomN: Float,
+    val isBoxedDigits: Boolean = false
+)
 
 /**
  * Helper drawing context mapping normalized [0..1] template ratios onto the exact
- * aspect-fitted destination rectangle of an A4 page, plus printer mm calibration offset.
+ * aspect-fitted destination rectangle of an A4 page, plus printer mm calibration offset
+ * and saved per-field manual adjustments (dx, dy, font scale, boxed-digit spacing).
  */
 class PdfDrawContext(
     val canvas: Canvas,
@@ -22,7 +47,10 @@ class PdfDrawContext(
     normalTypeface: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL),
     boldTypeface: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
     private val inkColor: Int = Color.rgb(12, 28, 56),
-    private val fontSizeMultiplier: Float = 1.0f
+    private val fontSizeMultiplier: Float = 1.0f,
+    private val pageKey: String = "",
+    private val fieldAdjustments: Map<String, FieldAdjustment> = emptyMap(),
+    private val recordElements: MutableList<DrawnElementMeta>? = null
 ) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = inkColor
@@ -50,6 +78,42 @@ class PdfDrawContext(
     fun py(ny: Float): Float = dest.top + ny * dest.height() + offsetYPt
     fun pw(nw: Float): Float = nw * dest.width()
     fun ph(nh: Float): Float = nh * dest.height()
+
+    private fun makeFieldKey(tag: String, nx: Float, ny: Float): String =
+        "$tag|${(nx * 1000f).roundToInt()}|${(ny * 1000f).roundToInt()}"
+
+    private fun adjFor(key: String): FieldAdjustment = fieldAdjustments[key] ?: FieldAdjustment()
+
+    private fun recordBox(
+        key: String,
+        label: String,
+        kind: DrawnElementKind,
+        leftPx: Float,
+        topPx: Float,
+        rightPx: Float,
+        bottomPx: Float
+    ) {
+        val list = recordElements ?: return
+        val w = dest.width().coerceAtLeast(1f)
+        val h = dest.height().coerceAtLeast(1f)
+        val lN = ((leftPx - dest.left) / w).coerceIn(0f, 1f)
+        val tN = ((topPx - dest.top) / h).coerceIn(0f, 1f)
+        val rN = ((rightPx - dest.left) / w).coerceIn(0f, 1f)
+        val bN = ((bottomPx - dest.top) / h).coerceIn(0f, 1f)
+        val cleanLabel = label.replace("\n", " ").trim().take(24).ifBlank { kind.label }
+        list.add(
+            DrawnElementMeta(
+                key = key,
+                label = cleanLabel,
+                kind = kind,
+                leftN = minOf(lN, rN),
+                topN = minOf(tN, bN),
+                rightN = maxOf(lN, rN),
+                bottomN = maxOf(tN, bN),
+                isBoxedDigits = kind == DrawnElementKind.BOXED_DIGITS
+            )
+        )
+    }
 
     fun get(key: String): String = payload[key].orEmpty().trim()
     fun upper(key: String): String = get(key).uppercase()
@@ -106,16 +170,21 @@ class PdfDrawContext(
         maxHeightN: Float = 0f
     ) {
         if (text.isBlank()) return
+        val key = makeFieldKey("txt", nx, ny)
+        val adj = adjFor(key)
+        val enx = nx + adj.dxN
+        val eny = ny + adj.dyN
+
         val p = if (bold) boldPaint else textPaint
         p.textAlign = align
         p.textScaleX = 1.0f
 
-        var sz = sizePt * fontSizeMultiplier
+        var sz = sizePt * fontSizeMultiplier * adj.sizeScale
         p.textSize = sz
         val maxW = pw(maxWidthN)
         val maxH = if (maxHeightN > 0f) ph(maxHeightN) else Float.MAX_VALUE
 
-        // 1. Respect maximum vertical space if specified (prevents spilling up/down)
+        // 1. Respect maximum vertical space if specified
         while (sz > minSizePt && maxH < Float.MAX_VALUE) {
             val fm = p.fontMetrics
             if ((fm.descent - fm.ascent) <= maxH) break
@@ -123,13 +192,13 @@ class PdfDrawContext(
             p.textSize = sz
         }
 
-        // 2. Smoothly shrink font size so text fits horizontally (prevents spilling sideways)
+        // 2. Smoothly shrink font size so text fits horizontally
         while (sz > minSizePt && maxW > 0f && p.measureText(text) > maxW) {
             sz = (sz - 0.25f).coerceAtLeast(minSizePt)
             p.textSize = sz
         }
 
-        // 3. If still wider at minSizePt, gently condense letter width (down to 0.68x)
+        // 3. Gently condense letter width if still wider
         var measured = p.measureText(text)
         if (maxW > 0f && measured > maxW) {
             val scale = (maxW / measured).coerceIn(0.68f, 1.0f)
@@ -137,15 +206,15 @@ class PdfDrawContext(
             measured = p.measureText(text)
         }
 
-        // 4. Hard-safety clip to the field boundary so zero ink leaks onto nearby labels
-        val baseX = px(nx)
-        val baseY = py(ny)
+        val baseX = px(enx)
+        val baseY = py(eny)
         val fm = p.fontMetrics
         val drawTextFinal = if (maxW > 0f && measured > maxW) {
             ellipsizeToWidth(text, p, maxW)
         } else {
             text
         }
+        val actualW = p.measureText(drawTextFinal).coerceAtLeast(pw(0.025f))
 
         val clipLeft = when (align) {
             Paint.Align.LEFT -> baseX - 1f
@@ -167,6 +236,14 @@ class PdfDrawContext(
         canvas.drawText(drawTextFinal, baseX, baseY, p)
         canvas.restore()
         p.textScaleX = 1.0f
+
+        val boxL = when (align) {
+            Paint.Align.LEFT -> baseX
+            Paint.Align.CENTER -> baseX - actualW / 2f
+            Paint.Align.RIGHT -> baseX - actualW
+        }
+        val boxR = boxL + actualW
+        recordBox(key, drawTextFinal, DrawnElementKind.TEXT, boxL - 2f, baseY + fm.ascent - 1f, boxR + 2f, baseY + fm.descent + 1f)
     }
 
     fun drawWrapped(
@@ -181,6 +258,11 @@ class PdfDrawContext(
         minSizePt: Float = 4.0f
     ) {
         if (text.isBlank()) return
+        val key = makeFieldKey("wrap", nx, ny)
+        val adj = adjFor(key)
+        val enx = nx + adj.dxN
+        val eny = ny + adj.dyN
+
         val p = if (bold) boldPaint else textPaint
         p.textAlign = Paint.Align.LEFT
         p.textScaleX = 1.0f
@@ -189,8 +271,7 @@ class PdfDrawContext(
         val baseLineH = ph(lineHeightN)
         if (maxW <= 0f || maxLines <= 0) return
 
-        // Try progressively smaller sizes until ALL words fit cleanly within maxLines
-        var sz = sizePt * fontSizeMultiplier
+        var sz = sizePt * fontSizeMultiplier * adj.sizeScale
         var chosenLines: List<String> = emptyList()
         var chosenLineH = baseLineH
 
@@ -213,7 +294,6 @@ class PdfDrawContext(
             sz = (sz - 0.25f).coerceAtLeast(minSizePt)
         }
 
-        // If still slightly more lines than maxLines at minSizePt, condense horizontally once
         if (chosenLines.size > maxLines) {
             p.textScaleX = 0.78f
             chosenLines = wrapTextToWidth(text, p, maxW)
@@ -227,19 +307,22 @@ class PdfDrawContext(
             chosenLines
         }
 
-        val baseX = px(nx)
-        val baseY = py(ny)
+        val baseX = px(enx)
+        val baseY = py(eny)
         val fm = p.fontMetrics
         val clipTop = baseY + fm.ascent - 1.5f
-        val clipBottom = baseY + (maxLines - 1) * chosenLineH + fm.descent + 1.5f
+        val clipBottom = baseY + (linesToDraw.size - 1).coerceAtLeast(0) * chosenLineH + fm.descent + 1.5f
+        val maxLineW = linesToDraw.maxOfOrNull { p.measureText(it) }?.coerceAtLeast(pw(0.04f)) ?: maxW
 
         canvas.save()
-        canvas.clipRect(baseX - 1f, clipTop, baseX + maxW + 1f, clipBottom)
+        canvas.clipRect(baseX - 1f, clipTop, baseX + maxW + 1f, baseY + (maxLines - 1) * chosenLineH + fm.descent + 1.5f)
         linesToDraw.forEachIndexed { idx, line ->
             canvas.drawText(line, baseX, baseY + idx * chosenLineH, p)
         }
         canvas.restore()
         p.textScaleX = 1.0f
+
+        recordBox(key, text, DrawnElementKind.TEXT, baseX - 2f, clipTop, baseX + maxLineW + 2f, clipBottom)
     }
 
     private fun wrapTextToWidth(text: String, paint: Paint, maxW: Float): List<String> {
@@ -259,7 +342,6 @@ class PdfDrawContext(
                 if (paint.measureText(word) <= maxW) {
                     current.append(word)
                 } else {
-                    // Break an extra-long single token (e.g., long account/email/code) cleanly
                     var start = 0
                     while (start < word.length) {
                         val count = paint.breakText(word, start, word.length, true, maxW, null).coerceAtLeast(1)
@@ -288,35 +370,51 @@ class PdfDrawContext(
 
     fun drawCheck(nx: Float, ny: Float, sizePt: Float = 8.5f, active: Boolean) {
         if (!active) return
-        val cx = px(nx)
-        val cy = py(ny)
-        checkPaint.strokeWidth = (sizePt * 0.16f).coerceAtLeast(1.2f)
-        canvas.drawLine(cx - sizePt * 0.35f, cy, cx - sizePt * 0.08f, cy + sizePt * 0.30f, checkPaint)
-        canvas.drawLine(cx - sizePt * 0.08f, cy + sizePt * 0.30f, cx + sizePt * 0.42f, cy - sizePt * 0.36f, checkPaint)
+        val key = makeFieldKey("chk", nx, ny)
+        val adj = adjFor(key)
+        val cx = px(nx + adj.dxN)
+        val cy = py(ny + adj.dyN)
+        val sz = sizePt * adj.sizeScale
+        checkPaint.strokeWidth = (sz * 0.16f).coerceAtLeast(1.2f)
+        canvas.drawLine(cx - sz * 0.35f, cy, cx - sz * 0.08f, cy + sz * 0.30f, checkPaint)
+        canvas.drawLine(cx - sz * 0.08f, cy + sz * 0.30f, cx + sz * 0.42f, cy - sz * 0.36f, checkPaint)
+
+        val pad = maxOf(sz * 0.65f, 6f)
+        recordBox(key, "Centang", DrawnElementKind.CHECK, cx - pad, cy - pad, cx + pad, cy + pad)
     }
 
-    /** Draw individual characters spaced evenly across a row of boxes (e.g. DD MM YYYY or NIK). */
+    /** Draw individual characters spaced evenly across a row of boxes (e.g. DD MM YYYY, NIK, NPWP). */
     fun drawSpacedChars(text: String, startNx: Float, ny: Float, stepNx: Float, sizePt: Float = 8.0f) {
         val clean = text.trim()
         if (clean.isEmpty()) return
-        val boxW = pw(stepNx) * 0.85f
-        var sz = sizePt * fontSizeMultiplier
+        val key = makeFieldKey("box", startNx, ny)
+        val adj = adjFor(key)
+        val eStartNx = startNx + adj.dxN
+        val eNy = ny + adj.dyN
+        val eStepNx = stepNx * adj.stepScale
+
+        val boxW = pw(eStepNx) * 0.85f
+        var sz = sizePt * fontSizeMultiplier * adj.sizeScale
         boldPaint.textSize = sz
         boldPaint.textAlign = Paint.Align.CENTER
         while (sz > 4.2f && boxW > 0f && boldPaint.measureText("W") > boxW) {
             sz -= 0.25f
             boldPaint.textSize = sz
         }
+        val baseY = py(eNy)
         clean.forEachIndexed { i, ch ->
-            canvas.drawText(ch.toString(), px(startNx + i * stepNx), py(ny), boldPaint)
+            canvas.drawText(ch.toString(), px(eStartNx + i * eStepNx), baseY, boldPaint)
         }
+        val fm = boldPaint.fontMetrics
+        val leftPx = px(eStartNx) - pw(eStepNx) * 0.5f
+        val rightPx = px(eStartNx + (clean.length - 1).coerceAtLeast(0) * eStepNx) + pw(eStepNx) * 0.5f
+        recordBox(key, "Kotak: $clean", DrawnElementKind.BOXED_DIGITS, leftPx, baseY + fm.ascent - 1.5f, rightPx, baseY + fm.descent + 1.5f)
     }
 
     fun drawSignatureBox(sigKey: String, leftN: Float, topN: Float, rightN: Float, bottomN: Float, strokePt: Float = 1.4f) {
         val encoded = get(sigKey)
         if (encoded.isBlank()) return
-        val rect = RectF(px(leftN), py(topN), px(rightN), py(bottomN))
-        SignatureCodec.drawSignature(canvas, encoded, rect, strokePt)
+        drawAdjustedSignature(sigKey, encoded, leftN, topN, rightN, bottomN, strokePt)
     }
 
     fun drawRoleSignatureBox(
@@ -330,8 +428,35 @@ class PdfDrawContext(
     ) {
         val encoded = get(primaryKey).ifBlank { if (fallbackKey.isNotBlank()) get(fallbackKey) else "" }
         if (encoded.isBlank()) return
-        val rect = RectF(px(leftN), py(topN), px(rightN), py(bottomN))
-        SignatureCodec.drawSignature(canvas, encoded, rect, strokePt)
+        drawAdjustedSignature(primaryKey, encoded, leftN, topN, rightN, bottomN, strokePt)
+    }
+
+    private fun drawAdjustedSignature(
+        labelKey: String,
+        encoded: String,
+        leftN: Float,
+        topN: Float,
+        rightN: Float,
+        bottomN: Float,
+        strokePt: Float
+    ) {
+        val key = makeFieldKey("sig", leftN, topN)
+        val adj = adjFor(key)
+        val cxN = (leftN + rightN) / 2f + adj.dxN
+        val cyN = (topN + bottomN) / 2f + adj.dyN
+        val halfWN = ((rightN - leftN) / 2f) * adj.sizeScale
+        val halfHN = ((bottomN - topN) / 2f) * adj.sizeScale
+        val rect = RectF(px(cxN - halfWN), py(cyN - halfHN), px(cxN + halfWN), py(cyN + halfHN))
+        SignatureCodec.drawSignature(canvas, encoded, rect, strokePt * adj.sizeScale)
+        val friendly = when (labelKey) {
+            FormKeys.SIG_NASABAH -> "TTD Nasabah"
+            FormKeys.SIG_PASANGAN -> "TTD Pasangan"
+            FormKeys.SIG_AO -> "TTD AO"
+            FormKeys.SIG_ADMIN -> "TTD Admin"
+            FormKeys.SIG_KACAB -> "TTD Kacab"
+            else -> "Tanda Tangan"
+        }
+        recordBox(key, friendly, DrawnElementKind.SIGNATURE, rect.left, rect.top, rect.right, rect.bottom)
     }
 
     fun eraseRect(leftN: Float, topN: Float, rightN: Float, bottomN: Float) {

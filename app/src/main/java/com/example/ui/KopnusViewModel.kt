@@ -1,8 +1,11 @@
 package com.example.ui
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.FieldAdjustment
+import com.example.data.LayoutBackupSummary
 import com.example.data.LoanRepository
 import com.example.data.PrinterCalibrationStore
 import com.example.model.ApplicationStatus
@@ -15,7 +18,9 @@ import com.example.model.PdfFontOption
 import com.example.model.PdfInkColor
 import com.example.pdf.GeneratedPdfBundle
 import com.example.pdf.KopnusPdfEngine
+import com.example.pdf.PdfPrintHelper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface AppsUiState {
     data object Loading : AppsUiState
@@ -88,6 +94,9 @@ class KopnusViewModel(
 
     private val _selectedInk = MutableStateFlow(calibrationStore.getSelectedInk())
     val selectedInk: StateFlow<PdfInkColor> = _selectedInk.asStateFlow()
+
+    private val _layoutBackupSummary = MutableStateFlow(calibrationStore.getLayoutBackupSummary())
+    val layoutBackupSummary: StateFlow<LayoutBackupSummary> = _layoutBackupSummary.asStateFlow()
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -370,6 +379,103 @@ class KopnusViewModel(
 
     fun applyCalibrationAndRegenerate(context: Context, formCode: String, xMm: Float, yMm: Float) {
         calibrationStore.setOffset(formCode, xMm, yMm)
+        _layoutBackupSummary.value = calibrationStore.getLayoutBackupSummary()
         generatePdf(context)
+    }
+
+    fun savePageAdjustmentsAndRegenerate(
+        context: Context,
+        pageKey: String,
+        adjustments: Map<String, FieldAdjustment>
+    ) {
+        calibrationStore.savePageAdjustments(pageKey, adjustments)
+        _layoutBackupSummary.value = calibrationStore.getLayoutBackupSummary()
+        _snackbarMessage.value = if (adjustments.values.any { !it.isDefault() }) {
+            "Posisi halaman disimpan permanen untuk nasabah berikutnya."
+        } else {
+            "Posisi halaman dikembalikan ke bawaan."
+        }
+        generatePdf(context)
+    }
+
+    fun exportLayoutBackupToUri(context: Context, uri: Uri) {
+        val appCtx = context.applicationContext
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = calibrationStore.exportLayoutBackupJson()
+                    val out = appCtx.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("Tidak dapat menulis ke lokasi yang dipilih.")
+                    out.use { stream ->
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    }
+                    calibrationStore.getLayoutBackupSummary()
+                }
+            }
+            result.onSuccess { summary ->
+                _layoutBackupSummary.value = summary
+                _snackbarMessage.value = if (summary.hasAnySettings) {
+                    "Cadangan berhasil diekspor (${summary.customizedPageCount} hal, ${summary.customizedFieldCount} titik)."
+                } else {
+                    "File cadangan berhasil disimpan (posisi bawaan + font aktif)."
+                }
+            }.onFailure { err ->
+                _snackbarMessage.value = "Gagal mengekspor cadangan: ${err.localizedMessage ?: "Coba lokasi lain."}"
+            }
+        }
+    }
+
+    fun shareLayoutBackupFile(context: Context) {
+        try {
+            val json = calibrationStore.exportLayoutBackupJson()
+            PdfPrintHelper.shareLayoutBackup(context, json)
+        } catch (err: Exception) {
+            _snackbarMessage.value = "Gagal membagikan file cadangan: ${err.localizedMessage ?: "Coba lagi."}"
+        }
+    }
+
+    fun importLayoutBackupFromUri(context: Context, uri: Uri, regeneratePdf: Boolean) {
+        val appCtx = context.applicationContext
+        viewModelScope.launch {
+            val readResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val input = appCtx.contentResolver.openInputStream(uri)
+                        ?: throw IllegalStateException("Tidak dapat membuka file yang dipilih.")
+                    input.use { stream ->
+                        val maxBytes = 2 * 1024 * 1024
+                        val buffer = ByteArray(8192)
+                        val out = java.io.ByteArrayOutputStream()
+                        while (true) {
+                            val read = stream.read(buffer)
+                            if (read <= 0) break
+                            if (out.size() + read > maxBytes) {
+                                throw IllegalArgumentException("Ukuran file terlalu besar. Pilih file .json cadangan KopnusForm.")
+                            }
+                            out.write(buffer, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    }
+                }
+            }
+            readResult.onFailure { err ->
+                _snackbarMessage.value = err.localizedMessage ?: "Gagal membaca file cadangan."
+                return@launch
+            }
+            val rawJson = readResult.getOrThrow()
+            calibrationStore.importLayoutBackupJson(rawJson)
+                .onSuccess { summary ->
+                    _selectedFont.value = calibrationStore.getSelectedFont()
+                    _selectedInk.value = calibrationStore.getSelectedInk()
+                    _layoutBackupSummary.value = summary
+                    _snackbarMessage.value = "Berhasil memuat setelan (${summary.customizedPageCount} hal, ${summary.customizedFieldCount} titik, ${summary.formOffsetCount} margin)."
+                    if (regeneratePdf) {
+                        generatePdf(context)
+                    }
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "File cadangan tidak valid."
+                }
+        }
     }
 }

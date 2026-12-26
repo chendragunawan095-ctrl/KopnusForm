@@ -1,5 +1,8 @@
 package com.example.ui.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,12 +21,18 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -53,6 +62,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.example.data.LayoutBackupSummary
 import com.example.model.BranchDefaults
 import com.example.model.PdfFontOption
 import com.example.model.PdfInkColor
@@ -61,6 +71,7 @@ import com.example.ui.components.PdfFontPickerContent
 import com.example.ui.components.SectionCard
 import com.example.ui.components.SignatureSlotCard
 import com.example.ui.theme.KopnusNavy
+import com.example.ui.theme.KopnusNavyContainer
 import com.example.ui.theme.KopnusNavyDark
 import com.example.ui.theme.KopnusNavyMid
 import com.example.ui.theme.PosOrange
@@ -73,11 +84,25 @@ fun SettingsScreen(
     defaults: BranchDefaults,
     selectedFont: PdfFontOption,
     selectedInk: PdfInkColor,
+    layoutBackupSummary: LayoutBackupSummary,
     onSelectFont: (PdfFontOption) -> Unit,
     onSelectInk: (PdfInkColor) -> Unit,
+    onExportLayoutBackup: (Uri) -> Unit,
+    onShareLayoutBackup: () -> Unit,
+    onImportLayoutBackup: (Uri) -> Unit,
     onOpenAbout: () -> Unit,
     onSaveDefaults: (BranchDefaults) -> Unit
 ) {
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onExportLayoutBackup(uri)
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportLayoutBackup(uri)
+    }
     var kotaCabang by remember { mutableStateOf(defaults.kotaCabang) }
     var namaCabang by remember { mutableStateOf(defaults.namaCabang) }
     // 1. AO
@@ -364,6 +389,93 @@ fun SettingsScreen(
                             onSelectFont = onSelectFont,
                             onSelectInk = onSelectInk
                         )
+                    }
+                }
+
+                item {
+                    SectionCard(
+                        title = "Cadangan Atur Posisi PDF",
+                        subtitle = "Simpan atau unggah ulang file .json tata letak agar tidak perlu mengatur manual saat instal ulang.",
+                        icon = Icons.Rounded.OpenWith
+                    ) {
+                        Surface(
+                            color = KopnusNavyContainer.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (layoutBackupSummary.hasAnySettings) {
+                                    "Tersimpan saat ini: ${layoutBackupSummary.customizedPageCount} halaman • ${layoutBackupSummary.customizedFieldCount} titik geser • ${layoutBackupSummary.formOffsetCount} margin printer."
+                                } else {
+                                    "Belum ada perubahan posisi khusus. Anda tetap dapat mengekspor gaya tulisan & tinta aktif atau langsung mengunggah file cadangan lama."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = KopnusNavy,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { exportBackupLauncher.launch("kopnusform_posisi_backup.json") },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, KopnusNavy.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_export_layout_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FileDownload,
+                                    contentDescription = null,
+                                    tint = KopnusNavy,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Export", color = KopnusNavy, maxLines = 1)
+                            }
+                            Button(
+                                onClick = {
+                                    importBackupLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PosOrange,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .height(48.dp)
+                                    .testTag("settings_import_layout_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FileUpload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text("Upload Setelan", fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
+
+                        TextButton(
+                            onClick = onShareLayoutBackup,
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .testTag("settings_share_layout_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null,
+                                tint = KopnusNavy,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Bagikan File via WhatsApp / Email", color = KopnusNavy)
+                        }
                     }
                 }
 

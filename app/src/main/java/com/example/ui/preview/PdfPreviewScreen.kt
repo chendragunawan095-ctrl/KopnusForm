@@ -1,7 +1,11 @@
 package com.example.ui.preview
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
@@ -37,6 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -57,16 +63,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.example.data.FieldAdjustment
 import com.example.data.PrinterCalibrationStore
 import com.example.model.PdfFontOption
 import com.example.pdf.KopnusPdfEngine
@@ -76,6 +85,7 @@ import com.example.ui.components.CompactPdfFontSelector
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.KopnusNavy
 import com.example.ui.theme.PosOrange
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,12 +97,25 @@ fun PdfPreviewScreen(
     selectedFont: PdfFontOption,
     onSelectFont: (PdfFontOption) -> Unit,
     onApplyCalibration: (formCode: String, xMm: Float, yMm: Float) -> Unit,
+    onSavePageAdjustments: (pageKey: String, adjustments: Map<String, FieldAdjustment>) -> Unit,
+    onExportLayoutBackup: (Uri) -> Unit,
+    onImportLayoutBackup: (Uri) -> Unit,
     onRetryGenerate: () -> Unit,
     onMarkPrinted: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
-    BackHandler { onNavigateBack() }
     val context = LocalContext.current
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) onExportLayoutBackup(uri)
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) onImportLayoutBackup(uri)
+    }
 
     var currentPageIdx by remember { mutableIntStateOf(0) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -102,12 +125,53 @@ fun PdfPreviewScreen(
     var panY by remember { mutableFloatStateOf(0f) }
     var showCalibrationSheet by remember { mutableStateOf(false) }
 
+    // Manual per-field position editor state
+    var isEditPositionMode by remember { mutableStateOf(false) }
+    var selectedElementKey by remember { mutableStateOf<String?>(null) }
+    var editStepMm by remember { mutableFloatStateOf(0.2f) }
+    var isZoomedEdit by remember { mutableStateOf(false) }
+    var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
+
+    BackHandler {
+        if (isEditPositionMode) {
+            isEditPositionMode = false
+            isZoomedEdit = false
+        } else {
+            onNavigateBack()
+        }
+    }
+
     val bundle = (pdfState as? PdfGenState.Ready)?.bundle
     val totalPages = bundle?.pages?.size ?: 0
     val safePageIdx = currentPageIdx.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
     val activeMeta = bundle?.pages?.getOrNull(safePageIdx)
+    val activePageKey = activeMeta?.pageKey.orEmpty()
 
-    LaunchedEffect(bundle?.file?.lastModified(), safePageIdx) {
+    val initialAdjustments = remember(activePageKey, bundle) {
+        if (activePageKey.isNotBlank()) calibrationStore.getPageAdjustments(activePageKey) else emptyMap()
+    }
+    var pendingAdjustments by remember(activePageKey, bundle) {
+        mutableStateOf(initialAdjustments)
+    }
+
+    val hasUnsavedAdjustments = remember(initialAdjustments, pendingAdjustments) {
+        val keys = initialAdjustments.keys + pendingAdjustments.keys
+        keys.any { k ->
+            val a = initialAdjustments[k] ?: FieldAdjustment()
+            val b = pendingAdjustments[k] ?: FieldAdjustment()
+            abs(a.dxN - b.dxN) > 0.0001f ||
+                abs(a.dyN - b.dyN) > 0.0001f ||
+                abs(a.sizeScale - b.sizeScale) > 0.005f ||
+                abs(a.stepScale - b.stepScale) > 0.005f
+        }
+    }
+
+    LaunchedEffect(activePageKey) {
+        selectedElementKey = null
+        isZoomedEdit = false
+    }
+
+    LaunchedEffect(bundle, safePageIdx) {
         val file = bundle?.file ?: return@LaunchedEffect
         isRenderingPage = true
         scale = 1f; panX = 0f; panY = 0f
@@ -121,7 +185,7 @@ fun PdfPreviewScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Pratinjau A4 Siap Cetak",
+                            text = if (isEditPositionMode) "Atur Posisi Manual" else "Pratinjau A4 Siap Cetak",
                             style = MaterialTheme.typography.titleMedium
                         )
                         if (activeMeta != null) {
@@ -134,17 +198,49 @@ fun PdfPreviewScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(
+                        onClick = {
+                            if (isEditPositionMode) {
+                                isEditPositionMode = false
+                                isZoomedEdit = false
+                            } else {
+                                onNavigateBack()
+                            }
+                        }
+                    ) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
                     }
                 },
                 actions = {
                     if (activeMeta != null) {
                         IconButton(
+                            onClick = {
+                                isEditPositionMode = !isEditPositionMode
+                                scale = 1f; panX = 0f; panY = 0f
+                                if (!isEditPositionMode) {
+                                    isZoomedEdit = false
+                                }
+                            },
+                            colors = if (isEditPositionMode) {
+                                IconButtonDefaults.iconButtonColors(
+                                    containerColor = PosOrange,
+                                    contentColor = Color.White
+                                )
+                            } else {
+                                IconButtonDefaults.iconButtonColors(contentColor = Color.White)
+                            },
+                            modifier = Modifier.testTag("toggle_position_edit_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenWith,
+                                contentDescription = "Atur posisi manual teks dan angka kotak"
+                            )
+                        }
+                        IconButton(
                             onClick = { showCalibrationSheet = true },
                             modifier = Modifier.testTag("calibrate_offset_button")
                         ) {
-                            Icon(Icons.Rounded.Tune, contentDescription = "Geser halus posisi teks")
+                            Icon(Icons.Rounded.Tune, contentDescription = "Geser halus seluruh halaman & font")
                         }
                     }
                 },
@@ -158,56 +254,95 @@ fun PdfPreviewScreen(
         },
         bottomBar = {
             if (bundle != null) {
-                Surface(
-                    tonalElevation = 4.dp,
-                    shadowElevation = 8.dp,
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                PdfPrintHelper.sharePdf(
-                                    context,
-                                    bundle.file,
-                                    "Formulir Kopnuspos - $customerName"
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("share_pdf_button")
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Bagikan PDF")
+                if (isEditPositionMode && activeMeta != null) {
+                    PdfPositionControlPanel(
+                        elements = activeMeta.elements,
+                        selectedKey = selectedElementKey,
+                        pendingAdjustments = pendingAdjustments,
+                        isLandscape = activeMeta.isLandscape,
+                        stepMm = editStepMm,
+                        isZoomedEdit = isZoomedEdit,
+                        hasUnsavedChanges = hasUnsavedAdjustments,
+                        onSelectElement = { key -> selectedElementKey = key },
+                        onToggleStepMm = { editStepMm = if (editStepMm <= 0.3f) 1.0f else 0.2f },
+                        onToggleZoomEdit = { isZoomedEdit = !isZoomedEdit },
+                        onUpdateAdjustment = { key, adj ->
+                            pendingAdjustments = pendingAdjustments.toMutableMap().apply {
+                                if (adj.isDefault()) remove(key) else put(key, adj)
+                            }
+                        },
+                        onResetElement = { key ->
+                            pendingAdjustments = pendingAdjustments.toMutableMap().apply { remove(key) }
+                        },
+                        onResetPage = {
+                            pendingAdjustments = emptyMap()
+                        },
+                        onSaveAndApply = {
+                            onSavePageAdjustments(activeMeta.pageKey, pendingAdjustments)
+                        },
+                        onExportBackup = {
+                            exportBackupLauncher.launch("kopnusform_posisi_backup.json")
+                        },
+                        onImportBackup = {
+                            importBackupLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+                        },
+                        onExitEditMode = {
+                            isEditPositionMode = false
+                            isZoomedEdit = false
                         }
-
-                        Button(
-                            onClick = {
-                                onMarkPrinted()
-                                PdfPrintHelper.printA4Pdf(
-                                    context,
-                                    bundle.file,
-                                    "Kopnuspos_${customerName.ifBlank { "Nasabah" }}"
-                                )
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = PosOrange, contentColor = Color.White),
-                            shape = RoundedCornerShape(12.dp),
+                    )
+                } else {
+                    Surface(
+                        tonalElevation = 4.dp,
+                        shadowElevation = 8.dp,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Row(
                             modifier = Modifier
-                                .weight(1.3f)
-                                .height(50.dp)
-                                .testTag("print_all_a4_button")
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Cetak Semua ($totalPages hal)")
+                            OutlinedButton(
+                                onClick = {
+                                    PdfPrintHelper.sharePdf(
+                                        context,
+                                        bundle.file,
+                                        "Formulir Kopnuspos - $customerName"
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .testTag("share_pdf_button")
+                            ) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Bagikan PDF")
+                            }
+
+                            Button(
+                                onClick = {
+                                    onMarkPrinted()
+                                    PdfPrintHelper.printA4Pdf(
+                                        context,
+                                        bundle.file,
+                                        "Kopnuspos_${customerName.ifBlank { "Nasabah" }}"
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PosOrange, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .height(50.dp)
+                                    .testTag("print_all_a4_button")
+                            ) {
+                                Icon(Icons.Rounded.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Cetak Semua ($totalPages hal)")
+                            }
                         }
                     }
                 }
@@ -285,21 +420,43 @@ fun PdfPreviewScreen(
                         }
                     }
 
-                    // Pinch-to-zoom A4 Canvas
+                    // Pinch-to-zoom A4 Canvas (switches cleanly to drag-to-adjust in Edit Position Mode)
+                    val selectedElForZoom = activeMeta?.elements?.firstOrNull { it.key == selectedElementKey }
+                    val targetEditScale = if (isEditPositionMode && isZoomedEdit && selectedElForZoom != null) 2.2f else 1f
+                    val targetEditPanX = if (isEditPositionMode && isZoomedEdit && selectedElForZoom != null) {
+                        val cxN = (selectedElForZoom.leftN + selectedElForZoom.rightN) / 2f
+                        (0.5f - cxN) * surfaceSize.width * targetEditScale
+                    } else 0f
+                    val targetEditPanY = if (isEditPositionMode && isZoomedEdit && selectedElForZoom != null) {
+                        val cyN = (selectedElForZoom.topN + selectedElForZoom.bottomN) / 2f
+                        (0.5f - cyN) * surfaceSize.height * targetEditScale
+                    } else 0f
+
+                    val animEditScale by animateFloatAsState(targetValue = targetEditScale, label = "editScale")
+                    val animEditPanX by animateFloatAsState(targetValue = targetEditPanX, label = "editPanX")
+                    val animEditPanY by animateFloatAsState(targetValue = targetEditPanY, label = "editPanY")
+
+                    val effectiveScale = if (isEditPositionMode) animEditScale else scale
+                    val effectivePanX = if (isEditPositionMode) animEditPanX else panX
+                    val effectivePanY = if (isEditPositionMode) animEditPanY else panY
+
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .clipToBounds()
                             .padding(12.dp)
-                            .pointerInput(Unit) {
-                                detectTransformGestures { _, pan, zoom, _ ->
-                                    val newScale = (scale * zoom).coerceIn(1f, 4f)
-                                    scale = newScale
-                                    if (newScale > 1f) {
-                                        panX += pan.x
-                                        panY += pan.y
-                                    } else {
-                                        panX = 0f; panY = 0f
+                            .pointerInput(isEditPositionMode) {
+                                if (!isEditPositionMode) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        val newScale = (scale * zoom).coerceIn(1f, 4f)
+                                        scale = newScale
+                                        if (newScale > 1f) {
+                                            panX += pan.x
+                                            panY += pan.y
+                                        } else {
+                                            panX = 0f; panY = 0f
+                                        }
                                     }
                                 }
                             },
@@ -314,20 +471,37 @@ fun PdfPreviewScreen(
                                 color = Color.White,
                                 modifier = Modifier
                                     .graphicsLayer(
-                                        scaleX = scale,
-                                        scaleY = scale,
-                                        translationX = panX,
-                                        translationY = panY
+                                        scaleX = effectiveScale,
+                                        scaleY = effectiveScale,
+                                        translationX = effectivePanX,
+                                        translationY = effectivePanY
                                     )
                                     .aspectRatio(ratio)
                                     .fillMaxWidth()
+                                    .onSizeChanged { surfaceSize = it }
                             ) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "Pratinjau halaman ${safePageIdx + 1}",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = "Pratinjau halaman ${safePageIdx + 1}",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    if (isEditPositionMode && activeMeta != null) {
+                                        PdfElementsOverlay(
+                                            elements = activeMeta.elements,
+                                            selectedKey = selectedElementKey,
+                                            initialAdjustments = initialAdjustments,
+                                            pendingAdjustments = pendingAdjustments,
+                                            onSelectElement = { key -> selectedElementKey = key },
+                                            onUpdateAdjustment = { key, adj ->
+                                                pendingAdjustments = pendingAdjustments.toMutableMap().apply {
+                                                    if (adj.isDefault()) remove(key) else put(key, adj)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                         if (isRenderingPage) {
@@ -340,7 +514,7 @@ fun PdfPreviewScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Color(0xFF232B34))
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -351,7 +525,11 @@ fun PdfPreviewScreen(
                             Icon(Icons.Rounded.ChevronLeft, contentDescription = "Halaman sebelumnya", tint = Color.White)
                         }
                         Text(
-                            text = "Halaman ${safePageIdx + 1} / $totalPages • Cubit untuk zoom",
+                            text = if (isEditPositionMode) {
+                                "Hal ${safePageIdx + 1}/$totalPages • Ketuk/seret kotak oranye"
+                            } else {
+                                "Halaman ${safePageIdx + 1} / $totalPages • Cubit untuk zoom"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             fontFamily = JetBrainsMono,
                             color = Color.White.copy(alpha = 0.85f)

@@ -111,6 +111,7 @@ private fun KopnusOfflineApp() {
     val pdfState by vm.pdfState.collectAsStateWithLifecycle()
     val selectedFont by vm.selectedFont.collectAsStateWithLifecycle()
     val selectedInk by vm.selectedInk.collectAsStateWithLifecycle()
+    val layoutBackupSummary by vm.layoutBackupSummary.collectAsStateWithLifecycle()
     val snackbarMsg by vm.snackbarMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -250,8 +251,12 @@ private fun KopnusOfflineApp() {
                         defaults = branchDefaults,
                         selectedFont = selectedFont,
                         selectedInk = selectedInk,
+                        layoutBackupSummary = layoutBackupSummary,
                         onSelectFont = vm::selectPdfFont,
                         onSelectInk = vm::selectPdfInk,
+                        onExportLayoutBackup = { uri -> vm.exportLayoutBackupToUri(context, uri) },
+                        onShareLayoutBackup = { vm.shareLayoutBackupFile(context) },
+                        onImportLayoutBackup = { uri -> vm.importLayoutBackupFromUri(context, uri, regeneratePdf = false) },
                         onOpenAbout = { currentScreen = AppScreen.ABOUT },
                         onSaveDefaults = vm::saveBranchDefaults
                     )
@@ -295,6 +300,11 @@ private fun KopnusOfflineApp() {
                         onApplyCalibration = { formCode, xMm, yMm ->
                             vm.applyCalibrationAndRegenerate(context, formCode, xMm, yMm)
                         },
+                        onSavePageAdjustments = { pageKey, adj ->
+                            vm.savePageAdjustmentsAndRegenerate(context, pageKey, adj)
+                        },
+                        onExportLayoutBackup = { uri -> vm.exportLayoutBackupToUri(context, uri) },
+                        onImportLayoutBackup = { uri -> vm.importLayoutBackupFromUri(context, uri, regeneratePdf = true) },
                         onRetryGenerate = { vm.generatePdf(context) },
                         onMarkPrinted = { vm.markCurrentAsPrinted(editor.editingId) },
                         onNavigateBack = {

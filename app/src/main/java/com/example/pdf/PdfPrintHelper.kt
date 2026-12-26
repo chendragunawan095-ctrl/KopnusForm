@@ -94,4 +94,29 @@ object PdfPrintHelper {
         chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
     }
+
+    fun shareLayoutBackup(
+        context: Context,
+        jsonContent: String,
+        fileName: String = "kopnusform_posisi_backup.json"
+    ) {
+        val dir = File(context.cacheDir, "backups").apply { mkdirs() }
+        val backupFile = File(dir, fileName)
+        backupFile.writeText(jsonContent, Charsets.UTF_8)
+
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            backupFile
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Cadangan Posisi Formulir KopnusForm")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(intent, "Bagikan File Cadangan Posisi")
+        chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(chooser)
+    }
 }
