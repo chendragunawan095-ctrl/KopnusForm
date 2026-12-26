@@ -190,10 +190,13 @@ object FormDrawersExtra {
         // 1. Nama Lengkap
         ctx.drawText(ctx.upper(k.NAMA_LENGKAP), 0.324f, 0.130f, sizePt = 8.4f, maxWidthN = 0.50f, bold = true)
 
-        // 2. Jenis Kelamin (: L / P) — draw checkmark above chosen option and tiny circle/highlight
+        // 2. Jenis Kelamin (: L / P) — coret datar huruf yang tidak dipilih
         val jk = ctx.get(k.JENIS_KELAMIN).uppercase()
-        ctx.drawCheck(0.328f, 0.145f, sizePt = 7.5f, active = jk == "L")
-        ctx.drawCheck(0.354f, 0.145f, sizePt = 7.5f, active = jk == "P")
+        if (jk == "P") {
+            ctx.drawStrikeThrough(0.320f, 0.332f, 0.148f, label = "Coret L", strokePt = 1.2f)
+        } else if (jk == "L") {
+            ctx.drawStrikeThrough(0.346f, 0.360f, 0.148f, label = "Coret P", strokePt = 1.2f)
+        }
 
         // 3. Tempat/Tanggal Lahir
         ctx.drawText(ctx.ttlCombined(), 0.324f, 0.174f, sizePt = 8.2f, maxWidthN = 0.50f)
@@ -226,14 +229,35 @@ object FormDrawersExtra {
         val telp = listOf(ctx.get(k.TELP_RUMAH), ctx.get(k.NO_HP)).filter { it.isNotBlank() }.joinToString(" / ")
         ctx.drawText(telp, 0.324f, 0.282f, sizePt = 8.0f, maxWidthN = 0.50f)
 
-        // 8. Pekerjaan
-        ctx.drawText(ctx.get(k.PEKERJAAN), 0.324f, 0.302f, sizePt = 8.0f, maxWidthN = 0.50f)
+        // 8. Pekerjaan — untuk formulir kredit pensiun ditulis "Pensiunan"
+        val rawPek = ctx.get(k.PEKERJAAN)
+        val spkPekerjaan = if (
+            rawPek.isBlank() ||
+            rawPek.equals("Pegawai Negeri", true) ||
+            rawPek.equals("PNS", true) ||
+            rawPek.equals("ABRI", true) ||
+            rawPek.contains("Pensiun", true)
+        ) {
+            "Pensiunan"
+        } else {
+            rawPek
+        }
+        ctx.drawText(spkPekerjaan, 0.324f, 0.302f, sizePt = 8.0f, maxWidthN = 0.50f)
 
-        // 9. No. Identitas (KTP / SIM / Paspor  No. ...)
+        // 9. No. Identitas (KTP / SIM / Paspor  No. ...) — coret datar dua pilihan yang tidak dipilih
         val jId = ctx.get(k.JENIS_IDENTITAS).uppercase()
-        ctx.drawCheck(0.336f, 0.320f, sizePt = 7.0f, active = jId.isBlank() || jId == "KTP")
-        ctx.drawCheck(0.382f, 0.320f, sizePt = 7.0f, active = jId == "SIM")
-        ctx.drawCheck(0.435f, 0.320f, sizePt = 7.0f, active = jId.contains("PASPOR"))
+        val isSim = jId == "SIM"
+        val isPaspor = jId.contains("PASPOR")
+        val isKtp = !isSim && !isPaspor
+        if (!isKtp) {
+            ctx.drawStrikeThrough(0.321f, 0.351f, 0.322f, label = "Coret KTP", strokePt = 1.2f)
+        }
+        if (!isSim) {
+            ctx.drawStrikeThrough(0.365f, 0.394f, 0.322f, label = "Coret SIM", strokePt = 1.2f)
+        }
+        if (!isPaspor) {
+            ctx.drawStrikeThrough(0.408f, 0.458f, 0.322f, label = "Coret Paspor", strokePt = 1.2f)
+        }
         ctx.drawText(ctx.get(k.NIK), 0.530f, 0.326f, sizePt = 8.0f, maxWidthN = 0.22f, bold = true)
 
         // 10. Besar Kredit & Jangka Waktu

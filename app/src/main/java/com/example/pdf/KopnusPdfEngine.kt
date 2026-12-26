@@ -132,7 +132,10 @@ object KopnusPdfEngine {
                                         fontSizeMultiplier = activeFont.sizeMultiplier,
                                         pageKey = pageKey,
                                         fieldAdjustments = calibration.getPageAdjustments(pageKey),
-                                        recordElements = pageElements
+                                        recordElements = pageElements,
+                                        stampAoSignature = calibration.isStampAoSignature(),
+                                        stampAdminSignature = calibration.isStampAdminSignature(),
+                                        stampKacabSignature = calibration.isStampKacabSignature()
                                     )
                                     drawFormPage(form, pageIdx, drawCtx)
                                     pageMetaList.add(

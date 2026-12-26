@@ -50,7 +50,10 @@ class PdfDrawContext(
     private val fontSizeMultiplier: Float = 1.0f,
     private val pageKey: String = "",
     private val fieldAdjustments: Map<String, FieldAdjustment> = emptyMap(),
-    private val recordElements: MutableList<DrawnElementMeta>? = null
+    private val recordElements: MutableList<DrawnElementMeta>? = null,
+    private val stampAoSignature: Boolean = true,
+    private val stampAdminSignature: Boolean = true,
+    private val stampKacabSignature: Boolean = true
 ) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = inkColor
@@ -383,6 +386,29 @@ class PdfDrawContext(
         recordBox(key, "Centang", DrawnElementKind.CHECK, cx - pad, cy - pad, cx + pad, cy + pad)
     }
 
+    /** Draw a clean horizontal strikethrough line across an unchosen printed option (e.g. P / L, Sendiri / Janda / Duda). */
+    fun drawStrikeThrough(
+        leftN: Float,
+        rightN: Float,
+        ny: Float,
+        label: String = "Coret",
+        strokePt: Float = 1.6f
+    ) {
+        val key = makeFieldKey("stk", leftN, ny)
+        val adj = adjFor(key)
+        val cxN = (leftN + rightN) / 2f + adj.dxN
+        val cyN = ny + adj.dyN
+        val halfWN = ((rightN - leftN) / 2f) * adj.sizeScale
+        val x1 = px(cxN - halfWN)
+        val x2 = px(cxN + halfWN)
+        val y = py(cyN)
+        checkPaint.strokeWidth = (strokePt * adj.sizeScale).coerceAtLeast(1.1f)
+        canvas.drawLine(x1, y, x2, y, checkPaint)
+
+        val padY = maxOf(strokePt * 2.5f, 5f)
+        recordBox(key, label, DrawnElementKind.CHECK, x1 - 2f, y - padY, x2 + 2f, y + padY)
+    }
+
     /** Draw individual characters spaced evenly across a row of boxes (e.g. DD MM YYYY, NIK, NPWP). */
     fun drawSpacedChars(text: String, startNx: Float, ny: Float, stepNx: Float, sizePt: Float = 8.0f) {
         val clean = text.trim()
@@ -426,6 +452,13 @@ class PdfDrawContext(
         fallbackKey: String = FormKeys.SIG_PETUGAS,
         strokePt: Float = 1.4f
     ) {
+        val allowed = when (primaryKey) {
+            FormKeys.SIG_AO -> stampAoSignature
+            FormKeys.SIG_ADMIN -> stampAdminSignature
+            FormKeys.SIG_KACAB -> stampKacabSignature
+            else -> true
+        }
+        if (!allowed) return
         val encoded = get(primaryKey).ifBlank { if (fallbackKey.isNotBlank()) get(fallbackKey) else "" }
         if (encoded.isBlank()) return
         drawAdjustedSignature(primaryKey, encoded, leftN, topN, rightN, bottomN, strokePt)

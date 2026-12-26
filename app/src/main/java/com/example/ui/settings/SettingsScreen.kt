@@ -39,6 +39,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -91,7 +93,13 @@ fun SettingsScreen(
     onShareLayoutBackup: () -> Unit,
     onImportLayoutBackup: (Uri) -> Unit,
     onOpenAbout: () -> Unit,
-    onSaveDefaults: (BranchDefaults) -> Unit
+    onSaveDefaults: (BranchDefaults) -> Unit,
+    stampAoSignature: Boolean = true,
+    stampAdminSignature: Boolean = true,
+    stampKacabSignature: Boolean = true,
+    onToggleStampAo: (Boolean) -> Unit = {},
+    onToggleStampAdmin: (Boolean) -> Unit = {},
+    onToggleStampKacab: (Boolean) -> Unit = {}
 ) {
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -235,6 +243,12 @@ fun SettingsScreen(
                             onValueChange = { aoNik = it },
                             mono = true
                         )
+                        SignatureStampToggleRow(
+                            roleLabel = "AO",
+                            checked = stampAoSignature,
+                            onCheckedChange = onToggleStampAo,
+                            testTag = "toggle_stamp_ao_sig"
+                        )
                         SignatureSlotCard(
                             label = "Tanda Tangan AO",
                             subtitle = "Pilih foto dari galeri untuk hapus latar otomatis atau gambar langsung.",
@@ -262,6 +276,12 @@ fun SettingsScreen(
                             value = adminNik,
                             onValueChange = { adminNik = it },
                             mono = true
+                        )
+                        SignatureStampToggleRow(
+                            roleLabel = "Admin",
+                            checked = stampAdminSignature,
+                            onCheckedChange = onToggleStampAdmin,
+                            testTag = "toggle_stamp_admin_sig"
                         )
                         SignatureSlotCard(
                             label = "Tanda Tangan Admin",
@@ -328,6 +348,12 @@ fun SettingsScreen(
                             value = kacabNoRek,
                             onValueChange = { kacabNoRek = it },
                             mono = true
+                        )
+                        SignatureStampToggleRow(
+                            roleLabel = "Kepala Cabang",
+                            checked = stampKacabSignature,
+                            onCheckedChange = onToggleStampKacab,
+                            testTag = "toggle_stamp_kacab_sig"
                         )
                         SignatureSlotCard(
                             label = "Tanda Tangan Kepala Cabang",
@@ -560,6 +586,63 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SignatureStampToggleRow(
+    roleLabel: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (checked) PosOrangeContainer.copy(alpha = 0.55f) else KopnusNavyContainer.copy(alpha = 0.45f),
+        border = BorderStroke(
+            1.dp,
+            if (checked) PosOrange.copy(alpha = 0.45f) else KopnusNavy.copy(alpha = 0.16f)
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tempelkan Tanda Tangan $roleLabel",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = KopnusNavy
+                )
+                Text(
+                    text = if (checked) {
+                        "Tanda tangan, nama, dan NIP akan dicetak pada PDF."
+                    } else {
+                        "Tidak ditempel — hanya nama dan NIP/data lain yang dicetak."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = PosOrange,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = KopnusNavy.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.testTag(testTag)
+            )
         }
     }
 }

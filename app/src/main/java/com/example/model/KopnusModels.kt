@@ -508,7 +508,7 @@ object FormKeys {
             KATEGORI_PENSIUNAN to KATEGORI_PNS_TASPEN,
             GAJI_DI_KANTOR_POS to "true",
             MITRA_BAYAR to "TASPEN",
-            PEKERJAAN to "Pegawai Negeri",
+            PEKERJAAN to "Pensiunan",
             KANTOR_BAYAR_MANFAAT to "PT POS INDONESIA",
             JENIS_KELAMIN to "L",
             STATUS_KAWIN to "Kawin",

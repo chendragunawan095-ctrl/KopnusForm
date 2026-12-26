@@ -95,6 +95,15 @@ class KopnusViewModel(
     private val _selectedInk = MutableStateFlow(calibrationStore.getSelectedInk())
     val selectedInk: StateFlow<PdfInkColor> = _selectedInk.asStateFlow()
 
+    private val _stampAoSignature = MutableStateFlow(calibrationStore.isStampAoSignature())
+    val stampAoSignature: StateFlow<Boolean> = _stampAoSignature.asStateFlow()
+
+    private val _stampAdminSignature = MutableStateFlow(calibrationStore.isStampAdminSignature())
+    val stampAdminSignature: StateFlow<Boolean> = _stampAdminSignature.asStateFlow()
+
+    private val _stampKacabSignature = MutableStateFlow(calibrationStore.isStampKacabSignature())
+    val stampKacabSignature: StateFlow<Boolean> = _stampKacabSignature.asStateFlow()
+
     private val _layoutBackupSummary = MutableStateFlow(calibrationStore.getLayoutBackupSummary())
     val layoutBackupSummary: StateFlow<LayoutBackupSummary> = _layoutBackupSummary.asStateFlow()
 
@@ -155,16 +164,11 @@ class KopnusViewModel(
             if (key == FormKeys.KATEGORI_PENSIUNAN) {
                 if (value == FormKeys.KATEGORI_ASABRI) {
                     newPayload[FormKeys.MITRA_BAYAR] = "ASABRI"
-                    val curJob = newPayload[FormKeys.PEKERJAAN].orEmpty()
-                    if (curJob.isBlank() || curJob.equals("Pegawai Negeri", true)) {
-                        newPayload[FormKeys.PEKERJAAN] = "ABRI"
-                    }
                 } else {
                     newPayload[FormKeys.MITRA_BAYAR] = "TASPEN"
-                    val curJob = newPayload[FormKeys.PEKERJAAN].orEmpty()
-                    if (curJob.isBlank() || curJob.equals("ABRI", true)) {
-                        newPayload[FormKeys.PEKERJAAN] = "Pegawai Negeri"
-                    }
+                }
+                if (newPayload[FormKeys.PEKERJAAN].isNullOrBlank()) {
+                    newPayload[FormKeys.PEKERJAAN] = "Pensiunan"
                 }
                 syncMutasiSelection(newPayload, newForms)
             }
@@ -300,6 +304,36 @@ class KopnusViewModel(
                 .onFailure { err ->
                     _snackbarMessage.value = "Gagal menyimpan pengaturan: ${err.localizedMessage ?: "Coba lagi."}"
                 }
+        }
+    }
+
+    fun setStampAoSignature(enabled: Boolean) {
+        calibrationStore.setStampAoSignature(enabled)
+        _stampAoSignature.value = enabled
+        _snackbarMessage.value = if (enabled) {
+            "Tanda tangan AO akan ditempel pada PDF."
+        } else {
+            "Tanda tangan AO tidak ditempel (hanya nama & NIP)."
+        }
+    }
+
+    fun setStampAdminSignature(enabled: Boolean) {
+        calibrationStore.setStampAdminSignature(enabled)
+        _stampAdminSignature.value = enabled
+        _snackbarMessage.value = if (enabled) {
+            "Tanda tangan Admin akan ditempel pada PDF."
+        } else {
+            "Tanda tangan Admin tidak ditempel (hanya nama & NIP)."
+        }
+    }
+
+    fun setStampKacabSignature(enabled: Boolean) {
+        calibrationStore.setStampKacabSignature(enabled)
+        _stampKacabSignature.value = enabled
+        _snackbarMessage.value = if (enabled) {
+            "Tanda tangan Kepala Cabang akan ditempel pada PDF."
+        } else {
+            "Tanda tangan Kepala Cabang tidak ditempel (hanya nama & NIP)."
         }
     }
 

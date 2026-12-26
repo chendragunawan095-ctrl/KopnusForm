@@ -111,6 +111,9 @@ private fun KopnusOfflineApp() {
     val pdfState by vm.pdfState.collectAsStateWithLifecycle()
     val selectedFont by vm.selectedFont.collectAsStateWithLifecycle()
     val selectedInk by vm.selectedInk.collectAsStateWithLifecycle()
+    val stampAoSignature by vm.stampAoSignature.collectAsStateWithLifecycle()
+    val stampAdminSignature by vm.stampAdminSignature.collectAsStateWithLifecycle()
+    val stampKacabSignature by vm.stampKacabSignature.collectAsStateWithLifecycle()
     val layoutBackupSummary by vm.layoutBackupSummary.collectAsStateWithLifecycle()
     val snackbarMsg by vm.snackbarMessage.collectAsStateWithLifecycle()
 
@@ -258,7 +261,13 @@ private fun KopnusOfflineApp() {
                         onShareLayoutBackup = { vm.shareLayoutBackupFile(context) },
                         onImportLayoutBackup = { uri -> vm.importLayoutBackupFromUri(context, uri, regeneratePdf = false) },
                         onOpenAbout = { currentScreen = AppScreen.ABOUT },
-                        onSaveDefaults = vm::saveBranchDefaults
+                        onSaveDefaults = vm::saveBranchDefaults,
+                        stampAoSignature = stampAoSignature,
+                        stampAdminSignature = stampAdminSignature,
+                        stampKacabSignature = stampKacabSignature,
+                        onToggleStampAo = vm::setStampAoSignature,
+                        onToggleStampAdmin = vm::setStampAdminSignature,
+                        onToggleStampKacab = vm::setStampKacabSignature
                     )
 
                     AppScreen.ABOUT -> AboutAppScreen(

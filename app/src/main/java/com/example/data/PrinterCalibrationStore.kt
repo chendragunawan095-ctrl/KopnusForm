@@ -59,6 +59,21 @@ class PrinterCalibrationStore(context: Context) {
         prefs.edit().putString(KEY_PDF_INK, ink.id).apply()
     }
 
+    fun isStampAoSignature(): Boolean = prefs.getBoolean(KEY_STAMP_AO, true)
+    fun setStampAoSignature(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_STAMP_AO, enabled).apply()
+    }
+
+    fun isStampAdminSignature(): Boolean = prefs.getBoolean(KEY_STAMP_ADMIN, true)
+    fun setStampAdminSignature(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_STAMP_ADMIN, enabled).apply()
+    }
+
+    fun isStampKacabSignature(): Boolean = prefs.getBoolean(KEY_STAMP_KACAB, true)
+    fun setStampKacabSignature(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_STAMP_KACAB, enabled).apply()
+    }
+
     fun getPageAdjustments(pageKey: String): Map<String, FieldAdjustment> {
         val raw = prefs.getString("$KEY_FIELDS_PREFIX$pageKey", null) ?: return emptyMap()
         return try {
@@ -315,6 +330,9 @@ class PrinterCalibrationStore(context: Context) {
     private companion object {
         const val KEY_PDF_FONT = "pdf_font_id"
         const val KEY_PDF_INK = "pdf_ink_id"
+        const val KEY_STAMP_AO = "stamp_sig_ao"
+        const val KEY_STAMP_ADMIN = "stamp_sig_admin"
+        const val KEY_STAMP_KACAB = "stamp_sig_kacab"
         const val KEY_FIELDS_PREFIX = "field_adj_"
         const val BACKUP_FORMAT_ID = "kopnusform_layout_backup"
         const val BACKUP_VERSION = 1

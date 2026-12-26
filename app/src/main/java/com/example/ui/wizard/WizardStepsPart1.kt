@@ -150,6 +150,7 @@ fun StepIdentitasPribadi(payload: Map<String, String>, onUpdate: (String, String
                     label = "NPWP (opsional)",
                     value = v(FormKeys.NPWP),
                     onValueChange = { onUpdate(FormKeys.NPWP, it) },
+                    helperText = "15 digit → kotak lama • 16 digit/NIK → kanan kotak",
                     mono = true,
                     modifier = Modifier.weight(1.3f)
                 )
@@ -357,7 +358,7 @@ fun StepDataPensiun(payload: Map<String, String>, onUpdate: (String, String) -> 
         ) {
             FormChipSelector(
                 label = "Pekerjaan",
-                options = listOf("Pegawai Negeri" to "PNS / Pensiun", "ABRI" to "TNI / Polri", "Karyawan" to "Karyawan", "Wiraswasta" to "Wiraswasta", "Lainnya" to "Lainnya"),
+                options = listOf("Pensiunan" to "Pensiunan", "Pegawai Negeri" to "PNS", "ABRI" to "TNI / Polri", "Karyawan" to "Karyawan", "Wiraswasta" to "Wiraswasta", "Lainnya" to "Lainnya"),
                 selected = v(FormKeys.PEKERJAAN),
                 onSelect = { onUpdate(FormKeys.PEKERJAAN, it) }
             )
