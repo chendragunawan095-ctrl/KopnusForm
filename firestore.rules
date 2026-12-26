@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidApplication(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.customerName is string && data.customerName.size() <= 120 &&
+             (!('nik' in data) || (data.nik is string && data.nik.size() <= 32)) &&
+             (!('nopen' in data) || (data.nopen is string && data.nopen.size() <= 60)) &&
+             (!('mitraBayar' in data) || (data.mitraBayar is string && data.mitraBayar.size() <= 60)) &&
+             data.jenisPinjaman in ['NEW', 'TAKE_OVER', 'TOP_UP', 'MIKRO'] &&
+             (!('plafon' in data) || (data.plafon is int && data.plafon >= 0 && data.plafon <= 100000000000)) &&
+             data.status in ['DRAFT', 'READY', 'PRINTED'] &&
+             data.payload is map && data.payload.size() <= 200 &&
+             data.selectedForms is list && data.selectedForms.size() <= 15 &&
+             (data.selectedForms.size() == 0 || data.selectedForms[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBranchDefaults(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             (!('kotaCabang' in data) || (data.kotaCabang is string && data.kotaCabang.size() <= 100)) &&
+             (!('namaCabang' in data) || (data.namaCabang is string && data.namaCabang.size() <= 120)) &&
+             (!('petugasNama' in data) || (data.petugasNama is string && data.petugasNama.size() <= 120)) &&
+             (!('petugasNik' in data) || (data.petugasNik is string && data.petugasNik.size() <= 60)) &&
+             (!('diperiksaOleh' in data) || (data.diperiksaOleh is string && data.diperiksaOleh.size() <= 120)) &&
+             (!('mengetahuiNama' in data) || (data.mengetahuiNama is string && data.mengetahuiNama.size() <= 120)) &&
+             (!('mengetahuiJabatan' in data) || (data.mengetahuiJabatan is string && data.mengetahuiJabatan.size() <= 120)) &&
+             (!('kacabNama' in data) || (data.kacabNama is string && data.kacabNama.size() <= 120)) &&
+             (!('kacabNoRek' in data) || (data.kacabNoRek is string && data.kacabNoRek.size() <= 60)) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Per-user loan applications subcollection (PII strictly isolated to owner)
+    match /users/{userId}/applications/{appId} {
+      allow get: if isOwner(userId) && isValidId(appId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(appId) &&
+                       incoming().keys().hasAll(['userId', 'customerName', 'jenisPinjaman', 'status', 'payload', 'selectedForms', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'customerName', 'nik', 'nopen', 'mitraBayar', 'jenisPinjaman', 'plafon', 'status', 'payload', 'selectedForms', 'createdAt', 'updatedAt']) &&
+                       isValidApplication(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(appId) &&
+                       isValidApplication(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'nik', 'nopen', 'mitraBayar', 'jenisPinjaman', 'plafon', 'status', 'payload', 'selectedForms', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(appId);
+    }
+
+    // Per-user branch/officer defaults document
+    match /users/{userId}/config/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(docId) &&
+                       incoming().keys().hasAll(['userId', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'kotaCabang', 'namaCabang', 'petugasNama', 'petugasNik', 'diperiksaOleh', 'mengetahuiNama', 'mengetahuiJabatan', 'kacabNama', 'kacabNoRek', 'updatedAt']) &&
+                       isValidBranchDefaults(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(docId) &&
+                       isValidBranchDefaults(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['kotaCabang', 'namaCabang', 'petugasNama', 'petugasNik', 'diperiksaOleh', 'mengetahuiNama', 'mengetahuiJabatan', 'kacabNama', 'kacabNoRek', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+  }
+}

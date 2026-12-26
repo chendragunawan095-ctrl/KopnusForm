@@ -1,0 +1,6 @@
+{
+  "name": "KopnusForm",
+  "description": "Aplikasi input data nasabah satu kali untuk mengisi dan mencetak seluruh 9 formulir pengajuan pinjaman pensiun Kopnuspos dalam format PDF A4 siap cetak.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

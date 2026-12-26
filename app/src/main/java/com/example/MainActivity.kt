@@ -1,0 +1,261 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.room.Room
+import com.example.data.LoanRepository
+import com.example.data.PrinterCalibrationStore
+import com.example.data.local.KopnusDatabase
+import com.example.model.FormKeys
+import com.example.pdf.PdfPrintHelper
+import com.example.ui.KopnusViewModel
+import com.example.ui.PdfGenState
+import com.example.ui.home.HomeScreen
+import com.example.ui.preview.PdfPreviewScreen
+import com.example.ui.settings.SettingsScreen
+import com.example.ui.theme.KopnusFormTheme
+import com.example.ui.wizard.ApplicationWizardScreen
+
+private enum class AppScreen {
+    HOME,
+    SETTINGS,
+    WIZARD,
+    PREVIEW
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            KopnusFormTheme {
+                KopnusOfflineApp()
+            }
+        }
+    }
+}
+
+@Composable
+private fun KopnusOfflineApp() {
+    val context = LocalContext.current
+    val vm: KopnusViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                val appCtx = context.applicationContext
+                val db = Room.databaseBuilder(
+                    appCtx,
+                    KopnusDatabase::class.java,
+                    "kopnusform_offline.db"
+                )
+                    .addMigrations(KopnusDatabase.MIGRATION_1_2)
+                    .build()
+                KopnusViewModel(
+                    repository = LoanRepository(db.loanDao()),
+                    calibrationStore = PrinterCalibrationStore(appCtx)
+                )
+            }
+        }
+    )
+
+    val appsState by vm.appsState.collectAsStateWithLifecycle()
+    val branchDefaults by vm.branchDefaults.collectAsStateWithLifecycle()
+    val editor by vm.editor.collectAsStateWithLifecycle()
+    val pdfState by vm.pdfState.collectAsStateWithLifecycle()
+    val snackbarMsg by vm.snackbarMessage.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(snackbarMsg) {
+        snackbarMsg?.let {
+            snackbarHostState.showSnackbar(it)
+            vm.clearSnackbar()
+        }
+    }
+
+    var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
+    var previousTab by remember { mutableStateOf(AppScreen.HOME) }
+    var pendingDirectPrint by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pdfState, pendingDirectPrint) {
+        if (pendingDirectPrint && pdfState is PdfGenState.Ready) {
+            pendingDirectPrint = false
+            val bundle = (pdfState as PdfGenState.Ready).bundle
+            val name = editor.payload[FormKeys.NAMA_LENGKAP].orEmpty().ifBlank { "Nasabah" }
+            vm.markCurrentAsPrinted(editor.editingId)
+            PdfPrintHelper.printA4Pdf(context, bundle.file, "Kopnuspos_$name")
+        }
+    }
+
+    val containerWidthDp = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
+    val useRail = containerWidthDp >= 720.dp
+    val showTopLevelNav = currentScreen == AppScreen.HOME || currentScreen == AppScreen.SETTINGS
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (showTopLevelNav && !useRail) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = currentScreen == AppScreen.HOME,
+                        onClick = { currentScreen = AppScreen.HOME; previousTab = AppScreen.HOME },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentScreen == AppScreen.HOME) Icons.Rounded.Home else Icons.Outlined.Home,
+                                contentDescription = "Beranda"
+                            )
+                        },
+                        label = { Text("Beranda") }
+                    )
+                    NavigationBarItem(
+                        selected = currentScreen == AppScreen.SETTINGS,
+                        onClick = { currentScreen = AppScreen.SETTINGS; previousTab = AppScreen.SETTINGS },
+                        icon = {
+                            Icon(
+                                imageVector = if (currentScreen == AppScreen.SETTINGS) Icons.Rounded.Settings else Icons.Outlined.Settings,
+                                contentDescription = "Pengaturan"
+                            )
+                        },
+                        label = { Text("Pengaturan") }
+                    )
+                }
+            }
+        }
+    ) { scaffoldPadding ->
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = if (showTopLevelNav && !useRail) scaffoldPadding.calculateBottomPadding() else 0.dp)
+        ) {
+            if (showTopLevelNav && useRail) {
+                NavigationRail {
+                    NavigationRailItem(
+                        selected = currentScreen == AppScreen.HOME,
+                        onClick = { currentScreen = AppScreen.HOME; previousTab = AppScreen.HOME },
+                        icon = {
+                            Icon(
+                                if (currentScreen == AppScreen.HOME) Icons.Rounded.Home else Icons.Outlined.Home,
+                                contentDescription = "Beranda"
+                            )
+                        },
+                        label = { Text("Beranda") }
+                    )
+                    NavigationRailItem(
+                        selected = currentScreen == AppScreen.SETTINGS,
+                        onClick = { currentScreen = AppScreen.SETTINGS; previousTab = AppScreen.SETTINGS },
+                        icon = {
+                            Icon(
+                                if (currentScreen == AppScreen.SETTINGS) Icons.Rounded.Settings else Icons.Outlined.Settings,
+                                contentDescription = "Pengaturan"
+                            )
+                        },
+                        label = { Text("Pengaturan") }
+                    )
+                }
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                when (currentScreen) {
+                    AppScreen.HOME -> HomeScreen(
+                        appsState = appsState,
+                        branchDefaults = branchDefaults,
+                        onCreateNew = {
+                            vm.startNewApplication()
+                            currentScreen = AppScreen.WIZARD
+                        },
+                        onOpenEdit = { doc ->
+                            vm.openApplication(doc)
+                            currentScreen = AppScreen.WIZARD
+                        },
+                        onPreviewPrint = { doc ->
+                            vm.openApplication(doc)
+                            vm.generatePdf(context, overrideDoc = doc)
+                            previousTab = AppScreen.HOME
+                            currentScreen = AppScreen.PREVIEW
+                        },
+                        onDuplicate = vm::duplicateApplication,
+                        onDelete = vm::deleteApplication
+                    )
+
+                    AppScreen.SETTINGS -> SettingsScreen(
+                        defaults = branchDefaults,
+                        onSaveDefaults = vm::saveBranchDefaults
+                    )
+
+                    AppScreen.WIZARD -> ApplicationWizardScreen(
+                        editor = editor,
+                        onUpdateField = vm::updateField,
+                        onToggleForm = vm::toggleForm,
+                        onSelectAllForms = vm::selectAllForms,
+                        onStepChange = vm::setStep,
+                        onApplyBranchOfficers = vm::applyBranchOfficersToCurrent,
+                        onSaveDraft = { vm.saveDraft(markReady = false) },
+                        onPreviewPdf = {
+                            vm.saveDraft(markReady = true)
+                            vm.generatePdf(context)
+                            previousTab = AppScreen.WIZARD
+                            currentScreen = AppScreen.PREVIEW
+                        },
+                        onDirectPrint = {
+                            vm.saveDraft(markReady = true)
+                            pendingDirectPrint = true
+                            vm.generatePdf(context)
+                        },
+                        onNavigateBack = {
+                            currentScreen = AppScreen.HOME
+                        }
+                    )
+
+                    AppScreen.PREVIEW -> PdfPreviewScreen(
+                        pdfState = pdfState,
+                        customerName = editor.payload[FormKeys.NAMA_LENGKAP].orEmpty().ifBlank { "Nasabah" },
+                        calibrationStore = vm.calibrationStore,
+                        onApplyCalibration = { formCode, xMm, yMm ->
+                            vm.applyCalibrationAndRegenerate(context, formCode, xMm, yMm)
+                        },
+                        onRetryGenerate = { vm.generatePdf(context) },
+                        onMarkPrinted = { vm.markCurrentAsPrinted(editor.editingId) },
+                        onNavigateBack = {
+                            currentScreen = if (previousTab == AppScreen.WIZARD) AppScreen.WIZARD else AppScreen.HOME
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

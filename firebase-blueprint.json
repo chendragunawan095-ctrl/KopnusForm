@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "LoanApplication": {
+      "title": "LoanApplication",
+      "description": "Data lengkap pengajuan pinjaman pensiun Kopnuspos yang dipakai untuk mencetak seluruh 9 formulir A4.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik dokumen (Firebase Auth Google Sign-In)."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Nama lengkap nasabah sesuai KTP."
+        },
+        "nik": {
+          "type": "string",
+          "description": "NIK 16 digit sesuai KTP."
+        },
+        "nopen": {
+          "type": "string",
+          "description": "Nomor Pensiun (Nopen)."
+        },
+        "mitraBayar": {
+          "type": "string",
+          "description": "Pengelola pensiun seperti TASPEN atau ASABRI."
+        },
+        "jenisPinjaman": {
+          "type": "string",
+          "enum": ["NEW", "TAKE_OVER", "TOP_UP", "MIKRO"],
+          "description": "Jenis pengajuan pinjaman."
+        },
+        "plafon": {
+          "type": "number",
+          "description": "Nominal plafon pinjaman dalam Rupiah."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "READY", "PRINTED"],
+          "description": "Status kelengkapan pengajuan."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Seluruh nilai isian formulir Kopnuspos tersimpan sebagai map key-value string/number/boolean."
+        },
+        "selectedForms": {
+          "type": "array",
+          "description": "Daftar kode formulir A4 yang dipilih untuk dicetak (maks 12 kode)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat pengajuan dibuat (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat pengajuan diperbarui (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "customerName", "jenisPinjaman", "status", "payload", "selectedForms", "createdAt", "updatedAt"]
+    },
+    "BranchDefaults": {
+      "title": "BranchDefaults",
+      "description": "Pengaturan default cabang dan petugas KSP Nusantara milik pengguna.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik dokumen."
+        },
+        "kotaCabang": {
+          "type": "string",
+          "description": "Kota/lokasi penandatanganan default."
+        },
+        "namaCabang": {
+          "type": "string",
+          "description": "Nama cabang KSP Nusantara."
+        },
+        "petugasNama": {
+          "type": "string",
+          "description": "Nama petugas KSP Nusantara."
+        },
+        "petugasNik": {
+          "type": "string",
+          "description": "NIK/NIP petugas."
+        },
+        "diperiksaOleh": {
+          "type": "string",
+          "description": "Nama pemeriksa default."
+        },
+        "mengetahuiNama": {
+          "type": "string",
+          "description": "Nama pejabat mengetahui (TTU & SPM Dantal)."
+        },
+        "mengetahuiJabatan": {
+          "type": "string",
+          "description": "Jabatan pejabat mengetahui."
+        },
+        "kacabNama": {
+          "type": "string",
+          "description": "Nama Kepala Kantor Cabang."
+        },
+        "kacabNoRek": {
+          "type": "string",
+          "description": "Nomor rekening Kacab untuk transfer Dana Talangan."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server pembaruan terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/applications/{appId}": {
+      "schema": { "$ref": "#/entities/LoanApplication" },
+      "description": "Koleksi pengajuan pinjaman pensiun milik masing-masing petugas."
+    },
+    "/users/{userId}/config/{docId}": {
+      "schema": { "$ref": "#/entities/BranchDefaults" },
+      "description": "Konfigurasi default cabang/petugas (dokumen 'branch')."
+    }
+  }
+}

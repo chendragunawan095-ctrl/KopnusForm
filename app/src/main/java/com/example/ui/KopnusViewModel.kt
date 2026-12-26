@@ -1,0 +1,328 @@
+package com.example.ui
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.LoanRepository
+import com.example.data.PrinterCalibrationStore
+import com.example.model.ApplicationStatus
+import com.example.model.BranchDefaults
+import com.example.model.FormKeys
+import com.example.model.KopnusFormType
+import com.example.model.LoanApplicationDoc
+import com.example.pdf.GeneratedPdfBundle
+import com.example.pdf.KopnusPdfEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+sealed interface AppsUiState {
+    data object Loading : AppsUiState
+    data class Success(val items: List<LoanApplicationDoc>) : AppsUiState
+    data class Error(val message: String) : AppsUiState
+}
+
+data class EditorState(
+    val editingId: String? = null,
+    val payload: Map<String, String> = emptyMap(),
+    val selectedForms: Set<String> = emptySet(),
+    val currentStep: Int = 0,
+    val isSaving: Boolean = false,
+    val isDirty: Boolean = false,
+    val status: ApplicationStatus = ApplicationStatus.DRAFT
+)
+
+sealed interface PdfGenState {
+    data object Idle : PdfGenState
+    data object Generating : PdfGenState
+    data class Ready(val bundle: GeneratedPdfBundle) : PdfGenState
+    data class Error(val message: String) : PdfGenState
+}
+
+class KopnusViewModel(
+    private val repository: LoanRepository,
+    val calibrationStore: PrinterCalibrationStore
+) : ViewModel() {
+
+    val appsState: StateFlow<AppsUiState> = repository.observeApplications()
+        .map<List<LoanApplicationDoc>, AppsUiState> { AppsUiState.Success(it) }
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(AppsUiState.Error(error.localizedMessage ?: "Gagal memuat data pengajuan."))
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = AppsUiState.Loading
+        )
+
+    val branchDefaults: StateFlow<BranchDefaults> = repository.observeBranchDefaults()
+        .catch { error ->
+            if (error is CancellationException) throw error
+            emit(BranchDefaults())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = BranchDefaults()
+        )
+
+    private val _editor = MutableStateFlow(EditorState())
+    val editor: StateFlow<EditorState> = _editor.asStateFlow()
+
+    private val _pdfState = MutableStateFlow<PdfGenState>(PdfGenState.Idle)
+    val pdfState: StateFlow<PdfGenState> = _pdfState.asStateFlow()
+
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
+    fun clearSnackbar() {
+        _snackbarMessage.value = null
+    }
+
+    fun startNewApplication() {
+        val defaults = branchDefaults.value
+        val payload = FormKeys.defaultPayload(defaults)
+        _editor.value = EditorState(
+            editingId = null,
+            payload = payload,
+            selectedForms = FormKeys.defaultSelectedForms(payload).toSet(),
+            currentStep = 0,
+            isDirty = false,
+            status = ApplicationStatus.DRAFT
+        )
+        _pdfState.value = PdfGenState.Idle
+    }
+
+    fun openApplication(doc: LoanApplicationDoc) {
+        val defaults = branchDefaults.value
+        val mergedPayload = FormKeys.defaultPayload(defaults) + doc.payload
+        val forms = if (doc.selectedForms.isEmpty()) {
+            FormKeys.defaultSelectedForms(mergedPayload).toSet()
+        } else {
+            doc.selectedForms.toSet()
+        }
+        _editor.value = EditorState(
+            editingId = doc.id,
+            payload = mergedPayload,
+            selectedForms = forms,
+            currentStep = 0,
+            isDirty = false,
+            status = doc.parsedStatus
+        )
+        _pdfState.value = PdfGenState.Idle
+    }
+
+    fun updateField(key: String, value: String) {
+        _editor.update { st ->
+            val newPayload = st.payload.toMutableMap().apply { put(key, value) }
+            // Smart auto-selection when key triggers change
+            val newForms = st.selectedForms.toMutableSet()
+            if (key == FormKeys.JENIS_PINJAMAN) {
+                if (value == "TAKE_OVER") {
+                    newForms.add(KopnusFormType.DANTAL_ANGGOTA.code)
+                    newForms.add(KopnusFormType.SPM_DANTAL.code)
+                } else {
+                    newForms.remove(KopnusFormType.DANTAL_ANGGOTA.code)
+                    newForms.remove(KopnusFormType.SPM_DANTAL.code)
+                }
+            }
+            if (key == FormKeys.KATEGORI_PENSIUNAN) {
+                if (value == FormKeys.KATEGORI_ASABRI) {
+                    newPayload[FormKeys.MITRA_BAYAR] = "ASABRI"
+                    val curJob = newPayload[FormKeys.PEKERJAAN].orEmpty()
+                    if (curJob.isBlank() || curJob.equals("Pegawai Negeri", true)) {
+                        newPayload[FormKeys.PEKERJAAN] = "ABRI"
+                    }
+                } else {
+                    newPayload[FormKeys.MITRA_BAYAR] = "TASPEN"
+                    val curJob = newPayload[FormKeys.PEKERJAAN].orEmpty()
+                    if (curJob.isBlank() || curJob.equals("ABRI", true)) {
+                        newPayload[FormKeys.PEKERJAAN] = "Pegawai Negeri"
+                    }
+                }
+                syncMutasiSelection(newPayload, newForms)
+            }
+            if (key == FormKeys.MITRA_BAYAR) {
+                if (value.uppercase().contains("ASABRI")) {
+                    newPayload[FormKeys.KATEGORI_PENSIUNAN] = FormKeys.KATEGORI_ASABRI
+                } else if (value.uppercase().contains("TASPEN")) {
+                    newPayload[FormKeys.KATEGORI_PENSIUNAN] = FormKeys.KATEGORI_PNS_TASPEN
+                }
+                syncMutasiSelection(newPayload, newForms)
+            }
+            if (key == FormKeys.GAJI_DI_KANTOR_POS) {
+                if (value == "true") {
+                    newPayload[FormKeys.KANTOR_BAYAR_MANFAAT] = "PT POS INDONESIA"
+                } else if (newPayload[FormKeys.KANTOR_BAYAR_MANFAAT].orEmpty().equals("PT POS INDONESIA", true)) {
+                    newPayload[FormKeys.KANTOR_BAYAR_MANFAAT] = ""
+                }
+                syncMutasiSelection(newPayload, newForms)
+            }
+            if (key == FormKeys.ADA_TBO) {
+                if (value == "true") {
+                    newForms.add(KopnusFormType.BLOKIR_INPUTAN.code)
+                    newForms.add(KopnusFormType.BLOKIR_PENCAIRAN.code)
+                } else {
+                    newForms.remove(KopnusFormType.BLOKIR_INPUTAN.code)
+                    newForms.remove(KopnusFormType.BLOKIR_PENCAIRAN.code)
+                }
+            }
+            st.copy(payload = newPayload, selectedForms = newForms, isDirty = true)
+        }
+    }
+
+    private fun syncMutasiSelection(payload: Map<String, String>, forms: MutableSet<String>) {
+        forms.remove(KopnusFormType.MUTASI_TASPEN.code)
+        forms.remove(KopnusFormType.MUTASI_ASABRI.code)
+        if (FormKeys.needsMutasiGaji(payload)) {
+            if (FormKeys.isAsabriPensiunan(payload)) {
+                forms.add(KopnusFormType.MUTASI_ASABRI.code)
+            } else {
+                forms.add(KopnusFormType.MUTASI_TASPEN.code)
+            }
+        }
+    }
+
+    fun toggleForm(formCode: String) {
+        _editor.update { st ->
+            val updated = st.selectedForms.toMutableSet()
+            if (updated.contains(formCode)) {
+                if (updated.size > 1) updated.remove(formCode)
+            } else {
+                updated.add(formCode)
+            }
+            st.copy(selectedForms = updated, isDirty = true)
+        }
+    }
+
+    fun selectAllForms() {
+        _editor.update { it.copy(selectedForms = KopnusFormType.entries.map { f -> f.code }.toSet(), isDirty = true) }
+    }
+
+    fun setStep(step: Int) {
+        _editor.update { it.copy(currentStep = step.coerceIn(0, 6)) }
+    }
+
+    fun saveDraft(markReady: Boolean = false, onSaved: ((String) -> Unit)? = null) {
+        val current = _editor.value
+        val targetStatus = if (markReady) ApplicationStatus.READY else current.status
+        _editor.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            val result = repository.saveApplication(
+                existingId = current.editingId,
+                payload = current.payload,
+                selectedForms = current.selectedForms.toList(),
+                status = targetStatus
+            )
+            result.onSuccess { newId ->
+                _editor.update {
+                    it.copy(
+                        editingId = newId,
+                        status = targetStatus,
+                        isSaving = false,
+                        isDirty = false
+                    )
+                }
+                _snackbarMessage.value = if (markReady) "Pengajuan siap dicetak!" else "Draf berhasil disimpan."
+                onSaved?.invoke(newId)
+            }.onFailure { err ->
+                _editor.update { it.copy(isSaving = false) }
+                _snackbarMessage.value = "Gagal menyimpan: ${err.localizedMessage ?: "Coba lagi."}"
+            }
+        }
+    }
+
+    fun duplicateApplication(doc: LoanApplicationDoc) {
+        viewModelScope.launch {
+            repository.duplicateApplication(doc)
+                .onSuccess { _snackbarMessage.value = "Pengajuan berhasil diduplikasi." }
+                .onFailure { _snackbarMessage.value = "Gagal menduplikasi data." }
+        }
+    }
+
+    fun deleteApplication(appId: String) {
+        viewModelScope.launch {
+            repository.deleteApplication(appId)
+                .onSuccess { _snackbarMessage.value = "Pengajuan dihapus." }
+                .onFailure { _snackbarMessage.value = "Gagal menghapus data." }
+        }
+    }
+
+    fun saveBranchDefaults(defaults: BranchDefaults) {
+        viewModelScope.launch {
+            repository.saveBranchDefaults(defaults)
+                .onSuccess { _snackbarMessage.value = "Pengaturan cabang tersimpan." }
+                .onFailure { err ->
+                    _snackbarMessage.value = "Gagal menyimpan pengaturan: ${err.localizedMessage ?: "Coba lagi."}"
+                }
+        }
+    }
+
+    fun generatePdf(context: Context, overrideDoc: LoanApplicationDoc? = null) {
+        val payload = overrideDoc?.payload ?: _editor.value.payload
+        val codes = overrideDoc?.selectedForms?.ifEmpty { FormKeys.defaultSelectedForms(payload) }
+            ?: _editor.value.selectedForms.toList()
+        val orderedForms = KopnusFormType.entries.filter { it.code in codes }
+        val custName = payload[FormKeys.NAMA_LENGKAP].orEmpty().ifBlank { "KopnusForm" }
+        val fileName = "Kopnuspos_${custName}"
+
+        _pdfState.value = PdfGenState.Generating
+        viewModelScope.launch {
+            val result = KopnusPdfEngine.generateMergedPdf(
+                context = context,
+                payload = payload,
+                selectedForms = orderedForms,
+                calibration = calibrationStore,
+                fileNamePrefix = fileName
+            )
+            result.onSuccess { bundle ->
+                _pdfState.value = PdfGenState.Ready(bundle)
+            }.onFailure { err ->
+                _pdfState.value = PdfGenState.Error(err.localizedMessage ?: "Gagal membuat PDF.")
+            }
+        }
+    }
+
+    fun markCurrentAsPrinted(appId: String?) {
+        val id = appId ?: _editor.value.editingId ?: return
+        viewModelScope.launch {
+            repository.markPrinted(id)
+        }
+    }
+
+    fun applyBranchOfficersToCurrent() {
+        val defaults = branchDefaults.value
+        _editor.update { st ->
+            val updated = st.payload.toMutableMap().apply {
+                if (defaults.kotaCabang.isNotBlank()) put(FormKeys.KOTA_SURAT, defaults.kotaCabang)
+                if (defaults.namaCabang.isNotBlank()) put(FormKeys.DANTAL_CABANG, defaults.namaCabang)
+                put(FormKeys.PETUGAS_NAMA, defaults.petugasNama)
+                put(FormKeys.PETUGAS_NIK, defaults.petugasNik)
+                put(FormKeys.DIPERIKSA_OLEH, defaults.diperiksaOleh)
+                put(FormKeys.ADMIN_NIK, defaults.adminNik)
+                put(FormKeys.CCO_NAMA, defaults.ccoNama)
+                put(FormKeys.CCO_NIK, defaults.ccoNik)
+                put(FormKeys.MENGETAHUI_NAMA, defaults.mengetahuiNama)
+                put(FormKeys.MENGETAHUI_JABATAN, defaults.mengetahuiJabatan)
+                put(FormKeys.DANTAL_TRANSFER_NAMA, defaults.kacabNama.ifBlank { defaults.mengetahuiNama })
+                put(FormKeys.DANTAL_TRANSFER_JABATAN, defaults.mengetahuiJabatan)
+                put(FormKeys.DANTAL_TRANSFER_NOREK, defaults.kacabNoRek)
+            }
+            st.copy(payload = updated, isDirty = true)
+        }
+        _snackbarMessage.value = "Data petugas diperbarui dari Pengaturan Cabang."
+    }
+
+    fun applyCalibrationAndRegenerate(context: Context, formCode: String, xMm: Float, yMm: Float) {
+        calibrationStore.setOffset(formCode, xMm, yMm)
+        generatePdf(context)
+    }
+}
