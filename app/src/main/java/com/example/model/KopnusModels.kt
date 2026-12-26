@@ -116,6 +116,51 @@ enum class KopnusFormType(
         pageCount = 2,
         formCode = "PT ASABRI",
         category = "Mutasi"
+    ),
+    TTPJ(
+        code = "TTPJ",
+        title = "Tanda Terima Penyerahan Jaminan (3-Ply Habis)",
+        shortTitle = "TTPJ (Jaminan)",
+        assetFile = "forms/ttpj.pdf",
+        pageCount = 1,
+        formCode = "FO-BIS-PDV-006 Rev. 00",
+        category = "3-Ply Habis"
+    ),
+    SPK(
+        code = "SPK",
+        title = "Surat Pernyataan Kesehatan (Asuransi Kredit)",
+        shortTitle = "SPK Kesehatan",
+        assetFile = "forms/spk.pdf",
+        pageCount = 3,
+        formCode = "FO-ASR-001 Rev. 02",
+        category = "Wajib"
+    ),
+    BEDA_IDENTITAS(
+        code = "BEDA_IDENTITAS",
+        title = "Surat Pernyataan Perbedaan Identitas",
+        shortTitle = "Beda Identitas",
+        assetFile = "forms/beda_identitas.pdf",
+        pageCount = 1,
+        formCode = "FO-PDL-004 Rev. 01",
+        category = "Opsional"
+    ),
+    SKG(
+        code = "SKG",
+        title = "Surat Keterangan Gaji (Tanpa Display Gaji)",
+        shortTitle = "SKG (Gaji)",
+        assetFile = "forms/skg.pdf",
+        pageCount = 1,
+        formCode = "Kantor Pos",
+        category = "Opsional"
+    ),
+    PENGHASILAN_TAMBAHAN(
+        code = "PENGHASILAN_TAMBAHAN",
+        title = "Surat Pernyataan Penghasilan Tambahan",
+        shortTitle = "Penghasilan Tambahan",
+        assetFile = "forms/penghasilan_tambahan.pdf",
+        pageCount = 1,
+        formCode = "FO-BIS-PDV-003 Rev. 00",
+        category = "Opsional"
     );
 
     companion object {
@@ -174,7 +219,7 @@ data class BranchDefaults(
 
 /**
  * Strongly typed keys stored inside LoanApplicationDoc.payload.
- * All keys are shared once across ALL 9 A4 Kopnuspos forms!
+ * All keys are shared once across ALL 14 A4 Kopnuspos forms!
  */
 object FormKeys {
     // 1. Identitas Pribadi
@@ -333,6 +378,19 @@ object FormKeys {
     const val ASABRI_JENIS_KLAIM = "asabriJenisKlaim" // PENSIUN / THT / JKK / JKM
     const val ASABRI_JENIS_PENGAJUAN = "asabriJenisPengajuan" // e.g., Mutasi Kantor Bayar
 
+    // 8b. TTPJ — Tanda Terima Penyerahan Jaminan (jika blanko 3-ply habis)
+    const val TTPJ_ENABLED = "ttpjEnabled" // "true"/"false"
+    const val TTPJ_NOMOR = "ttpjNomor"
+    const val TTPJ_ITEM_1_JENIS = "ttpjItem1Jenis"
+    const val TTPJ_ITEM_1_NOMOR = "ttpjItem1Nomor"
+    const val TTPJ_ITEM_1_KET = "ttpjItem1Ket"
+    const val TTPJ_ITEM_2_JENIS = "ttpjItem2Jenis"
+    const val TTPJ_ITEM_2_NOMOR = "ttpjItem2Nomor"
+    const val TTPJ_ITEM_2_KET = "ttpjItem2Ket"
+    const val TTPJ_ITEM_3_JENIS = "ttpjItem3Jenis"
+    const val TTPJ_ITEM_3_NOMOR = "ttpjItem3Nomor"
+    const val TTPJ_ITEM_3_KET = "ttpjItem3Ket"
+
     // 9. Petugas, Tanggal Surat, & Tanda Tangan Digital
     const val KOTA_SURAT = "kotaSurat"
     const val TGL_SURAT = "tglSurat"
@@ -403,7 +461,8 @@ object FormKeys {
         val list = mutableListOf(
             KopnusFormType.APLIKASI.code,
             KopnusFormType.PEMBUKAAN_REK.code,
-            KopnusFormType.TTU.code
+            KopnusFormType.TTU.code,
+            KopnusFormType.SPK.code
         )
         if (payload[ADA_TBO] == "true" || computeTotalBlokir(payload) > 0L) {
             list.add(KopnusFormType.BLOKIR_INPUTAN.code)
@@ -419,6 +478,18 @@ object FormKeys {
             } else {
                 list.add(KopnusFormType.MUTASI_TASPEN.code)
             }
+        }
+        if (payload[TTPJ_ENABLED] == "true") {
+            list.add(KopnusFormType.TTPJ.code)
+        }
+        if (payload[ExtraFormKeys.BEDA_ID_ENABLED] == "true") {
+            list.add(KopnusFormType.BEDA_IDENTITAS.code)
+        }
+        if (payload[ExtraFormKeys.SKG_ENABLED] == "true") {
+            list.add(KopnusFormType.SKG.code)
+        }
+        if (payload[ExtraFormKeys.PT_ENABLED] == "true") {
+            list.add(KopnusFormType.PENGHASILAN_TAMBAHAN.code)
         }
         return list
     }
@@ -469,6 +540,6 @@ object FormKeys {
             DANTAL_TRANSFER_NAMA to defaults.kacabNama.ifBlank { defaults.mengetahuiNama },
             DANTAL_TRANSFER_JABATAN to defaults.mengetahuiJabatan.ifBlank { "Kepala Kantor Cabang" },
             DANTAL_TRANSFER_NOREK to defaults.kacabNoRek
-        ).filterValues { it.isNotBlank() }
+        ).filterValues { it.isNotBlank() } + ExtraFormKeys.defaultExtraPayload()
     }
 }

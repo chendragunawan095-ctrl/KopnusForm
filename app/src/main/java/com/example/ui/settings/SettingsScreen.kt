@@ -266,7 +266,7 @@ fun SettingsScreen(
                     icon = Icons.Rounded.Storage
                 ) {
                     Text(
-                        text = "Seluruh data pengajuan nasabah, tanda tangan digital, template 9 formulir PDF A4, dan kalibrasi printer tersimpan lokal secara privat di perangkat ini.",
+                        text = "Seluruh data pengajuan nasabah, tanda tangan digital, template 14 formulir PDF A4, dan kalibrasi printer tersimpan lokal secara privat di perangkat ini.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

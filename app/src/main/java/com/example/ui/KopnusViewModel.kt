@@ -7,6 +7,7 @@ import com.example.data.LoanRepository
 import com.example.data.PrinterCalibrationStore
 import com.example.model.ApplicationStatus
 import com.example.model.BranchDefaults
+import com.example.model.ExtraFormKeys
 import com.example.model.FormKeys
 import com.example.model.KopnusFormType
 import com.example.model.LoanApplicationDoc
@@ -175,6 +176,25 @@ class KopnusViewModel(
                     newForms.remove(KopnusFormType.BLOKIR_PENCAIRAN.code)
                 }
             }
+            if (key == FormKeys.TTPJ_ENABLED) {
+                if (value == "true") {
+                    newForms.add(KopnusFormType.TTPJ.code)
+                } else {
+                    newForms.remove(KopnusFormType.TTPJ.code)
+                }
+            }
+            if (key == ExtraFormKeys.BEDA_ID_ENABLED) {
+                if (value == "true") newForms.add(KopnusFormType.BEDA_IDENTITAS.code)
+                else newForms.remove(KopnusFormType.BEDA_IDENTITAS.code)
+            }
+            if (key == ExtraFormKeys.SKG_ENABLED) {
+                if (value == "true") newForms.add(KopnusFormType.SKG.code)
+                else newForms.remove(KopnusFormType.SKG.code)
+            }
+            if (key == ExtraFormKeys.PT_ENABLED) {
+                if (value == "true") newForms.add(KopnusFormType.PENGHASILAN_TAMBAHAN.code)
+                else newForms.remove(KopnusFormType.PENGHASILAN_TAMBAHAN.code)
+            }
             st.copy(payload = newPayload, selectedForms = newForms, isDirty = true)
         }
     }
@@ -208,7 +228,7 @@ class KopnusViewModel(
     }
 
     fun setStep(step: Int) {
-        _editor.update { it.copy(currentStep = step.coerceIn(0, 6)) }
+        _editor.update { it.copy(currentStep = step.coerceIn(0, 7)) }
     }
 
     fun saveDraft(markReady: Boolean = false, onSaved: ((String) -> Unit)? = null) {

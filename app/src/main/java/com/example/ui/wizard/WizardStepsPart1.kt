@@ -54,7 +54,7 @@ fun StepIdentitasPribadi(payload: Map<String, String>, onUpdate: (String, String
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionCard(
             title = "Identitas Utama (Sesuai KTP)",
-            subtitle = "Sekali isi, otomatis masuk ke seluruh 9 formulir A4.",
+            subtitle = "Sekali isi, otomatis masuk ke seluruh 14 formulir A4.",
             icon = Icons.Rounded.Person
         ) {
             val nikDigits = v(FormKeys.NIK).filter { it.isDigit() }

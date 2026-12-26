@@ -300,6 +300,40 @@ fun StepKondisiKhusus(payload: Map<String, String>, onUpdate: (String, String) -
             }
             }
         }
+
+        // TTPJ — Tanda Terima Penyerahan Jaminan (jika blanko 3-ply habis)
+        val ttpjEnabled = v(FormKeys.TTPJ_ENABLED) == "true"
+        SectionCard(
+            title = "TTPJ — Penyerahan Jaminan (Jika 3-Ply Habis)",
+            subtitle = "FO-BIS-PDV-006 Rev. 00 • Aktifkan hanya jika blanko 3-ply di kantor sedang habis.",
+            icon = Icons.Rounded.PictureAsPdf
+        ) {
+            FormSwitchRow(
+                title = "Blanko 3-ply habis? Sertakan TTPJ",
+                checked = ttpjEnabled,
+                onCheckedChange = { onUpdate(FormKeys.TTPJ_ENABLED, it.toString()) }
+            )
+            if (ttpjEnabled) {
+                FormTextField("Nomor TTPJ (opsional)", v(FormKeys.TTPJ_NOMOR), { onUpdate(FormKeys.TTPJ_NOMOR, it) }, mono = true)
+                Text(
+                    text = "Baris 1 & 2 otomatis diambil dari SK Pensiun & Karip/KTPA bila dikosongkan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormTextField("Jaminan 1", v(FormKeys.TTPJ_ITEM_1_JENIS), { onUpdate(FormKeys.TTPJ_ITEM_1_JENIS, it) }, placeholder = "SK Pensiun", modifier = Modifier.weight(1f))
+                    FormTextField("Nomor", v(FormKeys.TTPJ_ITEM_1_NOMOR), { onUpdate(FormKeys.TTPJ_ITEM_1_NOMOR, it) }, placeholder = v(FormKeys.NO_SK_PENSIUN).ifBlank { "Otomatis" }, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormTextField("Jaminan 2", v(FormKeys.TTPJ_ITEM_2_JENIS), { onUpdate(FormKeys.TTPJ_ITEM_2_JENIS, it) }, placeholder = "Karip / KTPA", modifier = Modifier.weight(1f))
+                    FormTextField("Nomor", v(FormKeys.TTPJ_ITEM_2_NOMOR), { onUpdate(FormKeys.TTPJ_ITEM_2_NOMOR, it) }, placeholder = v(FormKeys.NO_KTPA).ifBlank { "Otomatis" }, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormTextField("Jaminan 3 (opsional)", v(FormKeys.TTPJ_ITEM_3_JENIS), { onUpdate(FormKeys.TTPJ_ITEM_3_JENIS, it) }, modifier = Modifier.weight(1f))
+                    FormTextField("Nomor / Ket", v(FormKeys.TTPJ_ITEM_3_NOMOR), { onUpdate(FormKeys.TTPJ_ITEM_3_NOMOR, it) }, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 
@@ -444,7 +478,7 @@ fun StepPilihFormulirCetak(
                 horizontalArrangement = Arrangement.End
             ) {
                 TextButton(onClick = onSelectAll) {
-                    Text("Pilih Semua 9 Formulir (13 hal)")
+                    Text("Pilih Semua 14 Formulir (20 hal)")
                 }
             }
 
@@ -465,6 +499,27 @@ fun StepPilihFormulirCetak(
                         gajiDiPos -> "Tidak perlu (gaji sudah di Kantor Pos)"
                         !isAsabri -> "Otomatis dipilih (PNS / PT TASPEN)"
                         else -> "Khusus pensiunan PNS / PT TASPEN"
+                    }
+                    KopnusFormType.TTPJ -> if (checked) {
+                        "Aktif (blanko 3-ply habis)"
+                    } else {
+                        "Opsional — cetak jika blanko 3-ply habis"
+                    }
+                    KopnusFormType.SPK -> "Wajib untuk setiap pengajuan (Asuransi)"
+                    KopnusFormType.BEDA_IDENTITAS -> if (checked) {
+                        "Aktif (terdapat perbedaan identitas)"
+                    } else {
+                        "Opsional — jika ada beda nama / TTL / TTD"
+                    }
+                    KopnusFormType.SKG -> if (checked) {
+                        "Aktif (pengganti display gaji)"
+                    } else {
+                        "Opsional — jika tidak ada display gaji"
+                    }
+                    KopnusFormType.PENGHASILAN_TAMBAHAN -> if (checked) {
+                        "Aktif (ada penghasilan di luar gaji)"
+                    } else {
+                        "Opsional — jika ada penghasilan tambahan"
                     }
                     else -> null
                 }

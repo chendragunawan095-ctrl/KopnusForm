@@ -329,4 +329,59 @@ object FormDrawersSecondary {
         ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.675f, 0.720f, 0.855f, 0.772f, strokePt = 1.4f)
         ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.768f, 0.782f, 8.0f, 0.22f, bold = true, align = Paint.Align.CENTER)
     }
+
+    /** 10. FO-BIS-PDV-006 Rev. 00 — TANDA TERIMA PENYERAHAN JAMINAN (jika blanko 3-ply habis) */
+    fun drawTtpj(ctx: PdfDrawContext) {
+        ctx.drawText(ctx.get(FormKeys.TTPJ_NOMOR), 0.130f, 0.143f, 8.4f, 0.35f, bold = true)
+
+        // Identitas Pemberi Jaminan
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.275f, 0.249f, 8.8f, 0.65f, bold = true)
+        ctx.drawText(ctx.get(FormKeys.NOPEN).ifBlank { ctx.get(FormKeys.NRP_NIP) }, 0.275f, 0.281f, 8.4f, 0.65f)
+        val instansi = ctx.get(FormKeys.NAMA_INSTANSI).ifBlank { ctx.get(FormKeys.MITRA_BAYAR) }
+        ctx.drawText(instansi, 0.275f, 0.313f, 8.4f, 0.65f)
+        ctx.drawText(ctx.fullAlamatKtp(), 0.275f, 0.344f, 8.0f, 0.66f)
+
+        // Tabel Jaminan (baris 1-3, otomatis fallback dari SK Pensiun & KTPA/Karip bila kosong)
+        val skNo = ctx.get(FormKeys.NO_SK_PENSIUN)
+        val ktpaNo = ctx.get(FormKeys.NO_KTPA)
+        val row1Jenis = ctx.get(FormKeys.TTPJ_ITEM_1_JENIS).ifBlank { if (skNo.isNotBlank()) "SK Pensiun" else "" }
+        val row1Nomor = ctx.get(FormKeys.TTPJ_ITEM_1_NOMOR).ifBlank { skNo }
+        val row1Ket = ctx.get(FormKeys.TTPJ_ITEM_1_KET).ifBlank { if (row1Jenis.isNotBlank()) "Asli" else "" }
+
+        val row2Jenis = ctx.get(FormKeys.TTPJ_ITEM_2_JENIS).ifBlank { if (ktpaNo.isNotBlank()) "Karip / KTPA" else "" }
+        val row2Nomor = ctx.get(FormKeys.TTPJ_ITEM_2_NOMOR).ifBlank { ktpaNo }
+        val row2Ket = ctx.get(FormKeys.TTPJ_ITEM_2_KET).ifBlank { if (row2Jenis.isNotBlank()) "Asli" else "" }
+
+        val row3Jenis = ctx.get(FormKeys.TTPJ_ITEM_3_JENIS)
+        val row3Nomor = ctx.get(FormKeys.TTPJ_ITEM_3_NOMOR)
+        val row3Ket = ctx.get(FormKeys.TTPJ_ITEM_3_KET)
+
+        val rows = listOf(
+            Triple(row1Jenis, row1Nomor, row1Ket) to 0.440f,
+            Triple(row2Jenis, row2Nomor, row2Ket) to 0.467f,
+            Triple(row3Jenis, row3Nomor, row3Ket) to 0.494f
+        )
+        rows.forEach { (triple, ny) ->
+            val (jenis, nomor, ket) = triple
+            ctx.drawText(jenis, 0.056f, ny, 8.2f, 0.285f, bold = true)
+            ctx.drawText(nomor, 0.362f, ny, 8.0f, 0.288f)
+            ctx.drawText(ket, 0.676f, ny, 8.0f, 0.272f)
+        }
+
+        // Diserahkan pada tanggal
+        val (d, m, y) = IndoFormat.splitDate(ctx.get(FormKeys.TGL_SURAT))
+        ctx.drawText(ctx.get(FormKeys.KOTA_SURAT), 0.355f, 0.638f, 8.2f, 0.24f)
+        if (d.isNotBlank()) ctx.drawText(d, 0.655f, 0.638f, 8.0f, 0.038f, align = Paint.Align.CENTER)
+        if (m.isNotBlank()) ctx.drawText(IndoFormat.monthNameIndo(m), 0.728f, 0.638f, 7.6f, 0.065f, align = Paint.Align.CENTER)
+        if (y.isNotBlank()) ctx.drawText(y, 0.805f, 0.638f, 8.0f, 0.06f)
+
+        // Blok tanda tangan penyerahan (Yang Menyerahkan = Nasabah, Yang Menerima = Admin/AO, Mengetahui = Kacab)
+        ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.085f, 0.692f, 0.310f, 0.742f, strokePt = 1.3f)
+        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.200f, 0.758f, 7.6f, 0.28f, bold = true, align = Paint.Align.CENTER)
+
+        val penerimaJaminan = ctx.upper(FormKeys.DIPERIKSA_OLEH).ifBlank { ctx.upper(FormKeys.PETUGAS_NAMA) }
+        ctx.drawText(penerimaJaminan, 0.505f, 0.758f, 7.6f, 0.28f, bold = true, align = Paint.Align.CENTER)
+
+        ctx.drawText(ctx.upper(FormKeys.MENGETAHUI_NAMA), 0.810f, 0.758f, 7.6f, 0.27f, bold = true, align = Paint.Align.CENTER)
+    }
 }

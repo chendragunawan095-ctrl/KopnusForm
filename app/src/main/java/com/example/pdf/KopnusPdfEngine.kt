@@ -170,6 +170,15 @@ object KopnusPdfEngine {
                 if (pageIndex == 0) FormDrawersSecondary.drawMutasiTaspenPage1(ctx)
                 else if (pageIndex == 1) FormDrawersSecondary.drawMutasiTaspenPage2(ctx)
             }
+            KopnusFormType.TTPJ -> FormDrawersSecondary.drawTtpj(ctx)
+            KopnusFormType.SPK -> when (pageIndex) {
+                0 -> FormDrawersExtra.drawSpkPage1(ctx)
+                1 -> FormDrawersExtra.drawSpkPage2(ctx)
+                else -> FormDrawersExtra.drawSpkPage3(ctx)
+            }
+            KopnusFormType.BEDA_IDENTITAS -> FormDrawersExtra.drawBedaIdentitas(ctx)
+            KopnusFormType.SKG -> FormDrawersExtra.drawSkg(ctx)
+            KopnusFormType.PENGHASILAN_TAMBAHAN -> FormDrawersExtra.drawPenghasilanTambahan(ctx)
         }
     }
 

@@ -142,7 +142,7 @@ fun HomeScreen(
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
-                                text = "9 Form A4",
+                                text = "14 Form A4",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,

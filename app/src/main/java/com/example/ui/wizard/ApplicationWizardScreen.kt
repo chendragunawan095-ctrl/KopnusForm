@@ -58,8 +58,9 @@ private val wizardStepLabels = listOf(
     "3. Pasangan/AW",
     "4. Pinjaman & TTU",
     "5. Take Over/TBO",
-    "6. Tanda Tangan",
-    "7. Cetak A4"
+    "6. SPK & Tambahan",
+    "7. Tanda Tangan",
+    "8. Cetak A4"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -247,7 +248,8 @@ fun ApplicationWizardScreen(
                                 2 -> StepPasanganAhliWaris(editor.payload, onUpdateField)
                                 3 -> StepPinjamanTtu(editor.payload, onUpdateField)
                                 4 -> StepKondisiKhusus(editor.payload, onUpdateField)
-                                5 -> StepTandaTangan(editor.payload, onUpdateField, onApplyBranchOfficers)
+                                5 -> StepSpkDanTambahan(editor.payload, onUpdateField)
+                                6 -> StepTandaTangan(editor.payload, onUpdateField, onApplyBranchOfficers)
                                 else -> StepPilihFormulirCetak(
                                     payload = editor.payload,
                                     selectedForms = editor.selectedForms,
