@@ -410,7 +410,14 @@ class PdfDrawContext(
     }
 
     /** Draw individual characters spaced evenly across a row of boxes (e.g. DD MM YYYY, NIK, NPWP). */
-    fun drawSpacedChars(text: String, startNx: Float, ny: Float, stepNx: Float, sizePt: Float = 8.0f) {
+    fun drawSpacedChars(
+        text: String,
+        startNx: Float,
+        ny: Float,
+        stepNx: Float,
+        sizePt: Float = 8.0f,
+        fieldLabel: String? = null
+    ) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         val key = makeFieldKey("box", startNx, ny)
@@ -434,7 +441,8 @@ class PdfDrawContext(
         val fm = boldPaint.fontMetrics
         val leftPx = px(eStartNx) - pw(eStepNx) * 0.5f
         val rightPx = px(eStartNx + (clean.length - 1).coerceAtLeast(0) * eStepNx) + pw(eStepNx) * 0.5f
-        recordBox(key, "Kotak: $clean", DrawnElementKind.BOXED_DIGITS, leftPx, baseY + fm.ascent - 1.5f, rightPx, baseY + fm.descent + 1.5f)
+        val displayLabel = if (!fieldLabel.isNullOrBlank()) "$fieldLabel: $clean" else "Kotak: $clean"
+        recordBox(key, displayLabel, DrawnElementKind.BOXED_DIGITS, leftPx, baseY + fm.ascent - 1.5f, rightPx, baseY + fm.descent + 1.5f)
     }
 
     fun drawSignatureBox(sigKey: String, leftN: Float, topN: Float, rightN: Float, bottomN: Float, strokePt: Float = 1.4f) {

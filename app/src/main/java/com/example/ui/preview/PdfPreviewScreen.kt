@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -509,36 +510,66 @@ fun PdfPreviewScreen(
                         }
                     }
 
-                    // Prev/Next page bar
-                    Row(
+                    // Prev/Next page bar + prominent per-field Atur Posisi pill
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(Color(0xFF232B34))
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = { if (safePageIdx > 0) currentPageIdx = safePageIdx - 1 },
-                            enabled = safePageIdx > 0
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "Halaman sebelumnya", tint = Color.White)
-                        }
-                        Text(
-                            text = if (isEditPositionMode) {
-                                "Hal ${safePageIdx + 1}/$totalPages • Ketuk/seret kotak oranye"
-                            } else {
-                                "Halaman ${safePageIdx + 1} / $totalPages • Cubit untuk zoom"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = JetBrainsMono,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                        IconButton(
-                            onClick = { if (safePageIdx < totalPages - 1) currentPageIdx = safePageIdx + 1 },
-                            enabled = safePageIdx < totalPages - 1
-                        ) {
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = "Halaman berikutnya", tint = Color.White)
+                            IconButton(
+                                onClick = { if (safePageIdx > 0) currentPageIdx = safePageIdx - 1 },
+                                enabled = safePageIdx > 0
+                            ) {
+                                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Halaman sebelumnya", tint = Color.White)
+                            }
+                            Surface(
+                                onClick = {
+                                    isEditPositionMode = !isEditPositionMode
+                                    scale = 1f; panX = 0f; panY = 0f
+                                    if (!isEditPositionMode) isZoomedEdit = false
+                                },
+                                color = if (isEditPositionMode) PosOrange else Color(0xFF394656),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("bar_toggle_position_edit_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.OpenWith,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = if (isEditPositionMode) {
+                                            "Selesai Atur Posisi"
+                                        } else {
+                                            "Atur Posisi per Kolom (${safePageIdx + 1}/$totalPages)"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { if (safePageIdx < totalPages - 1) currentPageIdx = safePageIdx + 1 },
+                                enabled = safePageIdx < totalPages - 1
+                            ) {
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Halaman berikutnya", tint = Color.White)
+                            }
                         }
                     }
                 }
@@ -560,15 +591,28 @@ fun PdfPreviewScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Kalibrasi Posisi — ${activeMeta.formType.shortTitle}",
+                    text = "Kalibrasi Seluruh Halaman — ${activeMeta.formType.shortTitle}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Geser halus posisi isian teks dalam milimeter (mm) bila hasil cetak printer sedikit meleset, atau ganti gaya tulisan PDF langsung.",
+                    text = "Slider di bawah menggeser SEMUA isian halaman ini sekaligus (untuk kalibrasi printer). Jika hanya satu kolom yang meleset (misal salah satu Kode Pos), gunakan mode Atur Posisi Satu per Satu.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                OutlinedButton(
+                    onClick = {
+                        showCalibrationSheet = false
+                        isEditPositionMode = true
+                        scale = 1f; panX = 0f; panY = 0f
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.OpenWith, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Atur Posisi Satu per Satu (Lingkari & Geser)", fontWeight = FontWeight.SemiBold)
+                }
 
                 CompactPdfFontSelector(
                     selectedFont = selectedFont,

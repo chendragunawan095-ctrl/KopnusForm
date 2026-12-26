@@ -259,22 +259,24 @@ fun PdfElementsOverlay(
                     pathEffect = guideEffect
                 )
 
-                // Active highlight fill & crisp border
-                drawRect(
-                    color = PosOrange.copy(alpha = 0.22f),
-                    topLeft = Offset(left, top),
-                    size = Size(boxW, boxH)
+                // Active highlight fill & crisp oval/rounded ring around the single selected field
+                drawRoundRect(
+                    color = PosOrange.copy(alpha = 0.20f),
+                    topLeft = Offset(left - 3f, top - 3f),
+                    size = Size(boxW + 6f, boxH + 6f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(boxH * 0.55f, boxH * 0.55f)
                 )
-                drawRect(
+                drawRoundRect(
                     color = PosOrange,
-                    topLeft = Offset(left, top),
-                    size = Size(boxW, boxH),
+                    topLeft = Offset(left - 3f, top - 3f),
+                    size = Size(boxW + 6f, boxH + 6f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(boxH * 0.55f, boxH * 0.55f),
                     style = Stroke(width = 3.2f)
                 )
 
                 // Boxed-digit spacing tick preview
                 if (sel.isBoxedDigits) {
-                    val digitsText = sel.label.removePrefix("Kotak:").trim()
+                    val digitsText = sel.label.substringAfterLast(":").trim()
                     val count = digitsText.length.coerceAtLeast(2)
                     val tickStep = boxW / count
                     for (i in 1 until count) {
@@ -466,7 +468,7 @@ fun PdfPositionControlPanel(
                         )
                     } else {
                         Text(
-                            text = "Mode Atur Posisi Manual",
+                            text = "Mode Atur Posisi Satu per Satu",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = KopnusNavy
@@ -475,7 +477,7 @@ fun PdfPositionControlPanel(
                             text = if (elements.isEmpty()) {
                                 "Tidak ada isian tergambar pada halaman ini."
                             } else {
-                                "Ketuk teks, angka kotak, centang, atau tanda tangan di atas."
+                                "Ketuk satu jawaban untuk melingkari & menggesernya sendiri (kiri/kanan/atas/bawah). Yang lain tetap diam."
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
