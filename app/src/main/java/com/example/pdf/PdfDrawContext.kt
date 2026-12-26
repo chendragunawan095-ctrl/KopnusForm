@@ -18,18 +18,20 @@ class PdfDrawContext(
     val dest: RectF,
     val payload: Map<String, String>,
     val offsetXPt: Float = 0f,
-    val offsetYPt: Float = 0f
+    val offsetYPt: Float = 0f,
+    normalTypeface: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL),
+    boldTypeface: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+    private val inkColor: Int = Color.rgb(12, 28, 56),
+    private val fontSizeMultiplier: Float = 1.0f
 ) {
-    private val inkColor = Color.rgb(12, 28, 56) // Crisp dark blue-black pen ink
-
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = inkColor
-        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        typeface = normalTypeface
     }
 
     private val boldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = inkColor
-        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        typeface = boldTypeface
     }
 
     private val checkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -108,7 +110,7 @@ class PdfDrawContext(
         p.textAlign = align
         p.textScaleX = 1.0f
 
-        var sz = sizePt
+        var sz = sizePt * fontSizeMultiplier
         p.textSize = sz
         val maxW = pw(maxWidthN)
         val maxH = if (maxHeightN > 0f) ph(maxHeightN) else Float.MAX_VALUE
@@ -188,7 +190,7 @@ class PdfDrawContext(
         if (maxW <= 0f || maxLines <= 0) return
 
         // Try progressively smaller sizes until ALL words fit cleanly within maxLines
-        var sz = sizePt
+        var sz = sizePt * fontSizeMultiplier
         var chosenLines: List<String> = emptyList()
         var chosenLineH = baseLineH
 
@@ -298,7 +300,7 @@ class PdfDrawContext(
         val clean = text.trim()
         if (clean.isEmpty()) return
         val boxW = pw(stepNx) * 0.85f
-        var sz = sizePt
+        var sz = sizePt * fontSizeMultiplier
         boldPaint.textSize = sz
         boldPaint.textAlign = Paint.Align.CENTER
         while (sz > 4.2f && boxW > 0f && boldPaint.measureText("W") > boxW) {
@@ -312,6 +314,21 @@ class PdfDrawContext(
 
     fun drawSignatureBox(sigKey: String, leftN: Float, topN: Float, rightN: Float, bottomN: Float, strokePt: Float = 1.4f) {
         val encoded = get(sigKey)
+        if (encoded.isBlank()) return
+        val rect = RectF(px(leftN), py(topN), px(rightN), py(bottomN))
+        SignatureCodec.drawSignature(canvas, encoded, rect, strokePt)
+    }
+
+    fun drawRoleSignatureBox(
+        primaryKey: String,
+        leftN: Float,
+        topN: Float,
+        rightN: Float,
+        bottomN: Float,
+        fallbackKey: String = FormKeys.SIG_PETUGAS,
+        strokePt: Float = 1.4f
+    ) {
+        val encoded = get(primaryKey).ifBlank { if (fallbackKey.isNotBlank()) get(fallbackKey) else "" }
         if (encoded.isBlank()) return
         val rect = RectF(px(leftN), py(topN), px(rightN), py(bottomN))
         SignatureCodec.drawSignature(canvas, encoded, rect, strokePt)

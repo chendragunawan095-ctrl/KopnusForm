@@ -42,7 +42,11 @@ data class BranchDefaultsEntity(
     val mengetahuiNama: String = "JON EKA SAPUTRA",
     val mengetahuiJabatan: String = "Kepala Kantor Cabang",
     val kacabNama: String = "",
+    val kacabNik: String = "",
     val kacabNoRek: String = "",
+    val aoSignature: String = "",
+    val adminSignature: String = "",
+    val kacabSignature: String = "",
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
@@ -72,7 +76,7 @@ interface LoanDao {
 
 @Database(
     entities = [LoanApplicationEntity::class, BranchDefaultsEntity::class],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class KopnusDatabase : RoomDatabase() {
@@ -84,6 +88,20 @@ abstract class KopnusDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE branch_defaults ADD COLUMN adminNik TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE branch_defaults ADD COLUMN ccoNama TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE branch_defaults ADD COLUMN ccoNik TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE branch_defaults ADD COLUMN kacabNik TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE branch_defaults ADD COLUMN aoSignature TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE branch_defaults ADD COLUMN adminSignature TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE branch_defaults ADD COLUMN kacabSignature TEXT NOT NULL DEFAULT ''")
             }
         }
     }

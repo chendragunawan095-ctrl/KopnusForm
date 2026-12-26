@@ -68,9 +68,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.PrinterCalibrationStore
+import com.example.model.PdfFontOption
 import com.example.pdf.KopnusPdfEngine
 import com.example.pdf.PdfPrintHelper
 import com.example.ui.PdfGenState
+import com.example.ui.components.CompactPdfFontSelector
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.KopnusNavy
 import com.example.ui.theme.PosOrange
@@ -82,6 +84,8 @@ fun PdfPreviewScreen(
     pdfState: PdfGenState,
     customerName: String,
     calibrationStore: PrinterCalibrationStore,
+    selectedFont: PdfFontOption,
+    onSelectFont: (PdfFontOption) -> Unit,
     onApplyCalibration: (formCode: String, xMm: Float, yMm: Float) -> Unit,
     onRetryGenerate: () -> Unit,
     onMarkPrinted: () -> Unit,
@@ -383,9 +387,16 @@ fun PdfPreviewScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Geser halus posisi isian teks dalam milimeter (mm) bila hasil cetak printer sedikit meleset.",
+                    text = "Geser halus posisi isian teks dalam milimeter (mm) bila hasil cetak printer sedikit meleset, atau ganti gaya tulisan PDF langsung.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                CompactPdfFontSelector(
+                    selectedFont = selectedFont,
+                    onSelectFont = { font ->
+                        onSelectFont(font)
+                    }
                 )
 
                 Text("Geser Kiri / Kanan (X): ${(xMm * 10).roundToInt() / 10f} mm", fontFamily = JetBrainsMono, style = MaterialTheme.typography.labelLarge)

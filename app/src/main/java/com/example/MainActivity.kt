@@ -47,13 +47,22 @@ import com.example.ui.KopnusViewModel
 import com.example.ui.PdfGenState
 import com.example.ui.home.HomeScreen
 import com.example.ui.preview.PdfPreviewScreen
+import com.example.ui.settings.AboutAppScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.theme.KopnusFormTheme
+import com.example.ui.theme.KopnusNavy
+import com.example.ui.theme.PosOrange
+import com.example.ui.theme.PosOrangeContainer
+import com.example.ui.theme.PosOrangeDark
 import com.example.ui.wizard.ApplicationWizardScreen
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.MaterialTheme
 
 private enum class AppScreen {
     HOME,
     SETTINGS,
+    ABOUT,
     WIZARD,
     PREVIEW
 }
@@ -82,7 +91,11 @@ private fun KopnusOfflineApp() {
                     KopnusDatabase::class.java,
                     "kopnusform_offline.db"
                 )
-                    .addMigrations(KopnusDatabase.MIGRATION_1_2)
+                    .addMigrations(
+                        KopnusDatabase.MIGRATION_1_2,
+                        KopnusDatabase.MIGRATION_2_3,
+                        KopnusDatabase.MIGRATION_3_4
+                    )
                     .build()
                 KopnusViewModel(
                     repository = LoanRepository(db.loanDao()),
@@ -96,6 +109,8 @@ private fun KopnusOfflineApp() {
     val branchDefaults by vm.branchDefaults.collectAsStateWithLifecycle()
     val editor by vm.editor.collectAsStateWithLifecycle()
     val pdfState by vm.pdfState.collectAsStateWithLifecycle()
+    val selectedFont by vm.selectedFont.collectAsStateWithLifecycle()
+    val selectedInk by vm.selectedInk.collectAsStateWithLifecycle()
     val snackbarMsg by vm.snackbarMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -130,10 +145,21 @@ private fun KopnusOfflineApp() {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (showTopLevelNav && !useRail) {
-                NavigationBar {
+                val navColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = PosOrangeDark,
+                    selectedTextColor = KopnusNavy,
+                    indicatorColor = PosOrangeContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 6.dp
+                ) {
                     NavigationBarItem(
                         selected = currentScreen == AppScreen.HOME,
                         onClick = { currentScreen = AppScreen.HOME; previousTab = AppScreen.HOME },
+                        colors = navColors,
                         icon = {
                             Icon(
                                 imageVector = if (currentScreen == AppScreen.HOME) Icons.Rounded.Home else Icons.Outlined.Home,
@@ -145,6 +171,7 @@ private fun KopnusOfflineApp() {
                     NavigationBarItem(
                         selected = currentScreen == AppScreen.SETTINGS,
                         onClick = { currentScreen = AppScreen.SETTINGS; previousTab = AppScreen.SETTINGS },
+                        colors = navColors,
                         icon = {
                             Icon(
                                 imageVector = if (currentScreen == AppScreen.SETTINGS) Icons.Rounded.Settings else Icons.Outlined.Settings,
@@ -163,10 +190,16 @@ private fun KopnusOfflineApp() {
                 .padding(bottom = if (showTopLevelNav && !useRail) scaffoldPadding.calculateBottomPadding() else 0.dp)
         ) {
             if (showTopLevelNav && useRail) {
-                NavigationRail {
+                val railColors = NavigationRailItemDefaults.colors(
+                    selectedIconColor = PosOrangeDark,
+                    selectedTextColor = KopnusNavy,
+                    indicatorColor = PosOrangeContainer
+                )
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                     NavigationRailItem(
                         selected = currentScreen == AppScreen.HOME,
                         onClick = { currentScreen = AppScreen.HOME; previousTab = AppScreen.HOME },
+                        colors = railColors,
                         icon = {
                             Icon(
                                 if (currentScreen == AppScreen.HOME) Icons.Rounded.Home else Icons.Outlined.Home,
@@ -178,6 +211,7 @@ private fun KopnusOfflineApp() {
                     NavigationRailItem(
                         selected = currentScreen == AppScreen.SETTINGS,
                         onClick = { currentScreen = AppScreen.SETTINGS; previousTab = AppScreen.SETTINGS },
+                        colors = railColors,
                         icon = {
                             Icon(
                                 if (currentScreen == AppScreen.SETTINGS) Icons.Rounded.Settings else Icons.Outlined.Settings,
@@ -214,11 +248,22 @@ private fun KopnusOfflineApp() {
 
                     AppScreen.SETTINGS -> SettingsScreen(
                         defaults = branchDefaults,
+                        selectedFont = selectedFont,
+                        selectedInk = selectedInk,
+                        onSelectFont = vm::selectPdfFont,
+                        onSelectInk = vm::selectPdfInk,
+                        onOpenAbout = { currentScreen = AppScreen.ABOUT },
                         onSaveDefaults = vm::saveBranchDefaults
+                    )
+
+                    AppScreen.ABOUT -> AboutAppScreen(
+                        onNavigateBack = { currentScreen = AppScreen.SETTINGS }
                     )
 
                     AppScreen.WIZARD -> ApplicationWizardScreen(
                         editor = editor,
+                        selectedFont = selectedFont,
+                        onSelectFont = vm::selectPdfFont,
                         onUpdateField = vm::updateField,
                         onToggleForm = vm::toggleForm,
                         onSelectAllForms = vm::selectAllForms,
@@ -245,6 +290,8 @@ private fun KopnusOfflineApp() {
                         pdfState = pdfState,
                         customerName = editor.payload[FormKeys.NAMA_LENGKAP].orEmpty().ifBlank { "Nasabah" },
                         calibrationStore = vm.calibrationStore,
+                        selectedFont = selectedFont,
+                        onSelectFont = { font -> vm.applyFontAndRegenerate(context, font) },
                         onApplyCalibration = { formCode, xMm, yMm ->
                             vm.applyCalibrationAndRegenerate(context, formCode, xMm, yMm)
                         },

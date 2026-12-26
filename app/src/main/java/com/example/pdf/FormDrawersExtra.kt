@@ -67,7 +67,11 @@ object FormDrawersExtra {
             if (doc in selectedDocs || listOf(nama, ttl, ttd, alamat, ket).any { it.isNotBlank() }) {
                 ctx.drawWrapped(nama, 0.205f, y - 0.004f, maxWidthN = 0.140f, lineHeightN = 0.012f, maxLines = 2, sizePt = 6.8f)
                 ctx.drawWrapped(ttl, 0.354f, y - 0.004f, maxWidthN = 0.140f, lineHeightN = 0.012f, maxLines = 2, sizePt = 6.8f)
-                ctx.drawWrapped(ttd, 0.504f, y - 0.004f, maxWidthN = 0.095f, lineHeightN = 0.012f, maxLines = 2, sizePt = 6.8f)
+                if (ttd.isNotBlank()) {
+                    ctx.drawWrapped(ttd, 0.504f, y - 0.004f, maxWidthN = 0.095f, lineHeightN = 0.012f, maxLines = 2, sizePt = 6.8f)
+                } else {
+                    ctx.drawSignatureBox(k.SIG_NASABAH, 0.506f, y - 0.015f, 0.596f, y + 0.012f, strokePt = 0.9f)
+                }
                 ctx.drawWrapped(alamat, 0.608f, y - 0.004f, maxWidthN = 0.220f, lineHeightN = 0.012f, maxLines = 2, sizePt = 6.6f)
                 ctx.drawWrapped(ket, 0.838f, y - 0.004f, maxWidthN = 0.092f, lineHeightN = 0.012f, maxLines = 2, sizePt = 6.5f)
             }
@@ -87,28 +91,28 @@ object FormDrawersExtra {
         ctx.drawText(ctx.fullAlamatKtp(), 0.478f, 0.623f, sizePt = 7.4f, maxWidthN = 0.45f)
 
         // Point 6: Tanda Tangan di Pernyataan / Perjanjian Kredit
-        ctx.drawText(ctx.get(e.BEDA_ID_TTD_NAMA), 0.155f, 0.654f, sizePt = 7.8f, maxWidthN = 0.72f)
+        val (_, bm, by) = IndoFormat.splitDate(ctx.get(k.TGL_SURAT))
+        val bulanTahun = listOf(IndoFormat.monthNameIndo(bm).uppercase(), by).filter { it.isNotBlank() }.joinToString(" ")
+        ctx.drawText(ctx.get(e.BEDA_ID_TTD_NAMA).ifBlank { ctx.upper(k.NAMA_LENGKAP) }, 0.155f, 0.654f, sizePt = 7.8f, maxWidthN = 0.72f)
         ctx.drawText(ctx.get(e.BEDA_ID_TTD_NOMOR), 0.160f, 0.669f, sizePt = 7.8f, maxWidthN = 0.29f)
-        ctx.drawText(ctx.get(e.BEDA_ID_TTD_TGL), 0.525f, 0.669f, sizePt = 7.8f, maxWidthN = 0.35f)
-        ctx.drawText(
-            ctx.get(e.BEDA_ID_TTD_ATAS_NAMA).ifBlank { ctx.upper(k.NAMA_LENGKAP) },
-            0.175f, 0.684f, sizePt = 7.8f, maxWidthN = 0.27f
-        )
+        ctx.drawText(ctx.get(e.BEDA_ID_TTD_TGL).ifBlank { bulanTahun }, 0.525f, 0.669f, sizePt = 7.8f, maxWidthN = 0.35f)
+        ctx.drawText(ctx.get(e.BEDA_ID_TTD_ATAS_NAMA), 0.175f, 0.684f, sizePt = 7.8f, maxWidthN = 0.27f)
 
         // Date
         ctx.drawText(ctx.get(k.KOTA_SURAT), 0.145f, 0.718f, sizePt = 7.8f, maxWidthN = 0.15f)
         ctx.drawText(ctx.get(k.TGL_SURAT), 0.135f, 0.734f, sizePt = 7.8f, maxWidthN = 0.16f)
 
-        // Signatures
+        // Signatures (sesuai verifikasi admin: Kiri=Nasabah, Tengah/Mengetahui=Admin, Kanan/Menyetujui=Kacab)
         ctx.drawSignatureBox(k.SIG_NASABAH, 0.095f, 0.815f, 0.315f, 0.880f)
         ctx.drawText(ctx.upper(k.NAMA_LENGKAP), 0.205f, 0.892f, sizePt = 7.6f, maxWidthN = 0.22f, bold = true, align = Paint.Align.CENTER)
 
-        val kacab = ctx.upper(k.MENGETAHUI_NAMA)
-        ctx.drawSignatureBox(k.SIG_PETUGAS, 0.390f, 0.815f, 0.610f, 0.880f)
-        ctx.drawText(kacab, 0.500f, 0.892f, sizePt = 7.6f, maxWidthN = 0.22f, bold = true, align = Paint.Align.CENTER)
+        val adminNama = ctx.upper(k.DIPERIKSA_OLEH).ifBlank { ctx.upper(k.PETUGAS_NAMA) }
+        ctx.drawRoleSignatureBox(k.SIG_ADMIN, 0.390f, 0.815f, 0.610f, 0.880f, fallbackKey = "")
+        ctx.drawText(adminNama, 0.500f, 0.892f, sizePt = 7.6f, maxWidthN = 0.22f, bold = true, align = Paint.Align.CENTER)
 
-        val penyetuju = ctx.upper(k.DIPERIKSA_OLEH).ifBlank { ctx.upper(k.PETUGAS_NAMA) }
-        ctx.drawText(penyetuju, 0.790f, 0.892f, sizePt = 7.6f, maxWidthN = 0.22f, bold = true, align = Paint.Align.CENTER)
+        val kacab = ctx.upper(k.MENGETAHUI_NAMA)
+        ctx.drawRoleSignatureBox(k.SIG_KACAB, 0.680f, 0.815f, 0.900f, 0.880f)
+        ctx.drawText(kacab, 0.790f, 0.892f, sizePt = 7.6f, maxWidthN = 0.22f, bold = true, align = Paint.Align.CENTER)
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -305,9 +309,10 @@ object FormDrawersExtra {
         ctx.eraseRect(0.588f, 0.718f, 0.935f, 0.736f)
         ctx.drawText(dateStr, 0.760f, 0.730f, sizePt = 8.4f, maxWidthN = 0.34f, align = Paint.Align.CENTER)
 
-        // Left: Disaksikan Wakil Pemegang Polis KOPNUSPOS (AO / Petugas)
-        ctx.drawSignatureBox(k.SIG_PETUGAS, 0.115f, 0.774f, 0.313f, 0.822f)
-        ctx.drawText(ctx.upper(k.PETUGAS_NAMA), 0.214f, 0.829f, sizePt = 7.6f, maxWidthN = 0.205f, bold = true, align = Paint.Align.CENTER)
+        // Left: Disaksikan Wakil Pemegang Polis KOPNUSPOS (Kepala Cabang — sesuai verifikasi admin)
+        val wakil = ctx.upper(k.MENGETAHUI_NAMA).ifBlank { ctx.upper(k.PETUGAS_NAMA) }
+        ctx.drawRoleSignatureBox(k.SIG_KACAB, 0.115f, 0.774f, 0.313f, 0.822f)
+        ctx.drawText(wakil, 0.214f, 0.829f, sizePt = 7.6f, maxWidthN = 0.205f, bold = true, align = Paint.Align.CENTER)
 
         // Center: Yang Membuat Pernyataan Calon Peserta (Nasabah)
         ctx.drawSignatureBox(k.SIG_NASABAH, 0.401f, 0.774f, 0.599f, 0.822f)

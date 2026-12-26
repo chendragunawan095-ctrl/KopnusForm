@@ -213,7 +213,11 @@ data class BranchDefaults(
     val mengetahuiNama: String = "JON EKA SAPUTRA",
     val mengetahuiJabatan: String = "Kepala Kantor Cabang",
     val kacabNama: String = "",
+    val kacabNik: String = "",
     val kacabNoRek: String = "",
+    val aoSignature: String = "",
+    val adminSignature: String = "",
+    val kacabSignature: String = "",
     val updatedAtMillis: Long = 0L
 )
 
@@ -401,10 +405,14 @@ object FormKeys {
     const val CCO_NAMA = "ccoNama"
     const val CCO_NIK = "ccoNik"
     const val MENGETAHUI_NAMA = "mengetahuiNama"
+    const val MENGETAHUI_NIK = "mengetahuiNik"
     const val MENGETAHUI_JABATAN = "mengetahuiJabatan"
     const val SIG_NASABAH = "sigNasabah"
     const val SIG_PASANGAN = "sigPasangan"
-    const val SIG_PETUGAS = "sigPetugas"
+    const val SIG_AO = "sigAo"
+    const val SIG_ADMIN = "sigAdmin"
+    const val SIG_KACAB = "sigKacab"
+    const val SIG_PETUGAS = "sigPetugas" // Legacy fallback for older saved drafts
 
     fun computeTotalBersihTtu(payload: Map<String, String>): Long {
         val plafon = IndoFormat.parseLongSafe(payload[PLAFON].orEmpty())
@@ -536,10 +544,14 @@ object FormKeys {
             CCO_NAMA to defaults.ccoNama,
             CCO_NIK to defaults.ccoNik,
             MENGETAHUI_NAMA to defaults.mengetahuiNama.ifBlank { "JON EKA SAPUTRA" },
+            MENGETAHUI_NIK to defaults.kacabNik,
             MENGETAHUI_JABATAN to defaults.mengetahuiJabatan.ifBlank { "Kepala Kantor Cabang" },
             DANTAL_TRANSFER_NAMA to defaults.kacabNama.ifBlank { defaults.mengetahuiNama },
             DANTAL_TRANSFER_JABATAN to defaults.mengetahuiJabatan.ifBlank { "Kepala Kantor Cabang" },
-            DANTAL_TRANSFER_NOREK to defaults.kacabNoRek
+            DANTAL_TRANSFER_NOREK to defaults.kacabNoRek,
+            SIG_AO to defaults.aoSignature,
+            SIG_ADMIN to defaults.adminSignature,
+            SIG_KACAB to defaults.kacabSignature
         ).filterValues { it.isNotBlank() } + ExtraFormKeys.defaultExtraPayload()
     }
 }

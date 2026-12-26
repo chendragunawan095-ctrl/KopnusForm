@@ -47,13 +47,14 @@ import androidx.compose.ui.unit.dp
 import com.example.model.FormKeys
 import com.example.model.JenisPinjaman
 import com.example.model.KopnusFormType
+import com.example.model.PdfFontOption
+import com.example.ui.components.CompactPdfFontSelector
 import com.example.ui.components.FormChipSelector
 import com.example.ui.components.FormRupiahField
 import com.example.ui.components.FormSwitchRow
 import com.example.ui.components.FormTextField
 import com.example.ui.components.SectionCard
-import com.example.ui.components.SignaturePadDialog
-import com.example.ui.components.SignaturePreviewBox
+import com.example.ui.components.SignatureSlotCard
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberDraft
 import com.example.ui.theme.EmeraldContainer
@@ -316,7 +317,7 @@ fun StepKondisiKhusus(payload: Map<String, String>, onUpdate: (String, String) -
             if (ttpjEnabled) {
                 FormTextField("Nomor TTPJ (opsional)", v(FormKeys.TTPJ_NOMOR), { onUpdate(FormKeys.TTPJ_NOMOR, it) }, mono = true)
                 Text(
-                    text = "Baris 1 & 2 otomatis diambil dari SK Pensiun & Karip/KTPA bila dikosongkan.",
+                    text = "Baris 1 otomatis SK Pensiun + A/N Nasabah + KC. Kota. Baris 2–3 hanya dicetak bila diisi manual.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -326,7 +327,7 @@ fun StepKondisiKhusus(payload: Map<String, String>, onUpdate: (String, String) -
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FormTextField("Jaminan 2", v(FormKeys.TTPJ_ITEM_2_JENIS), { onUpdate(FormKeys.TTPJ_ITEM_2_JENIS, it) }, placeholder = "Karip / KTPA", modifier = Modifier.weight(1f))
-                    FormTextField("Nomor", v(FormKeys.TTPJ_ITEM_2_NOMOR), { onUpdate(FormKeys.TTPJ_ITEM_2_NOMOR, it) }, placeholder = v(FormKeys.NO_KTPA).ifBlank { "Otomatis" }, modifier = Modifier.weight(1f))
+                    FormTextField("Nomor", v(FormKeys.TTPJ_ITEM_2_NOMOR), { onUpdate(FormKeys.TTPJ_ITEM_2_NOMOR, it) }, placeholder = "Isi manual jika ada", modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FormTextField("Jaminan 3 (opsional)", v(FormKeys.TTPJ_ITEM_3_JENIS), { onUpdate(FormKeys.TTPJ_ITEM_3_JENIS, it) }, modifier = Modifier.weight(1f))
@@ -344,7 +345,6 @@ fun StepTandaTangan(
     onApplyBranchOfficers: () -> Unit
 ) {
     fun v(k: String) = payload[k].orEmpty()
-    var activeSigTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionCard(
@@ -354,14 +354,15 @@ fun StepTandaTangan(
         ) {
             OutlinedButton(
                 onClick = onApplyBranchOfficers,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(48.dp)
                     .testTag("sync_branch_officers_button")
             ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Gunakan Petugas Cabang Terbaru")
+                Text("Gunakan Petugas & TTD Cabang Terbaru")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FormTextField("Kota Surat", v(FormKeys.KOTA_SURAT), { onUpdate(FormKeys.KOTA_SURAT, it) }, capitalization = KeyboardCapitalization.Words, modifier = Modifier.weight(1f))
@@ -371,14 +372,14 @@ fun StepTandaTangan(
                 label = "1. Nama AO (Account Officer)",
                 value = v(FormKeys.PETUGAS_NAMA),
                 onValueChange = { onUpdate(FormKeys.PETUGAS_NAMA, it) },
-                helperText = "Aplikasi hal. 2, Blokir Pencairan hal. 2, Pembukaan Rek, & TTU"
+                helperText = "Pembukaan Rek (Petugas) & TTU (Yang Menyerahkan)"
             )
-            FormTextField("NIK / NIP AO", v(FormKeys.PETUGAS_NIK), { onUpdate(FormKeys.PETUGAS_NIK, it) }, mono = true)
+            FormTextField("NIP / NIK AO", v(FormKeys.PETUGAS_NIK), { onUpdate(FormKeys.PETUGAS_NIK, it) }, mono = true)
             FormTextField(
                 label = "2. Nama Admin (Pemeriksa)",
                 value = v(FormKeys.DIPERIKSA_OLEH),
                 onValueChange = { onUpdate(FormKeys.DIPERIKSA_OLEH, it) },
-                helperText = "Kolom Diperiksa pada Pembukaan Rekening"
+                helperText = "Pembukaan Rek (Diperiksa), Beda Identitas (Mengetahui), & TTPJ (Yang Menerima)"
             )
             FormTextField(
                 label = "3. Nama CCO (Pengurus Mutasi)",
@@ -397,8 +398,15 @@ fun StepTandaTangan(
                     onUpdate(FormKeys.MENGETAHUI_NAMA, it)
                     onUpdate(FormKeys.DANTAL_TRANSFER_NAMA, it)
                 },
-                helperText = "Pembukaan Rek (Disetujui), TTU, & SPM Dantal",
+                helperText = "Aplikasi hal. 2, Pembukaan Rek, TTU, SPM Dantal, Beda Identitas, TTPJ, & SPK hal. 3",
                 capitalization = KeyboardCapitalization.Characters
+            )
+            FormTextField(
+                label = "NIP / NIK Kepala Cabang",
+                value = v(FormKeys.MENGETAHUI_NIK),
+                onValueChange = { onUpdate(FormKeys.MENGETAHUI_NIK, it) },
+                placeholder = "Contoh: 0893 25 07 08",
+                mono = true
             )
             FormTextField(
                 label = "Jabatan Kepala Cabang",
@@ -413,39 +421,48 @@ fun StepTandaTangan(
         }
 
         SectionCard(
-            title = "Tanda Tangan Digital (Opsional)",
-            subtitle = "Sekali tanda tangan, otomatis ditempel rapi pada seluruh formulir A4.",
-            icon = Icons.Rounded.Draw
+            title = "Tanda Tangan Digital & Foto Galeri",
+            subtitle = "Ambil foto tanda tangan dari galeri — latar kertas otomatis dihapus bersih untuk ditempel rapi di semua formulir A4.",
+            icon = Icons.Rounded.Draw,
+            accentOrange = true
         ) {
-            SignaturePreviewBox(
-                label = "Tanda Tangan Nasabah / Pemohon",
+            SignatureSlotCard(
+                label = "1. Nasabah / Pemohon",
+                subtitle = "Otomatis tertempel pada semua formulir nasabah & baris aktif Beda Identitas.",
                 encoded = v(FormKeys.SIG_NASABAH),
-                onTapEdit = { activeSigTarget = FormKeys.SIG_NASABAH to "Tanda Tangan Nasabah" }
+                onSave = { onUpdate(FormKeys.SIG_NASABAH, it) },
+                testTagPrefix = "wizard_nasabah_sig"
             )
             val isTakeOverSig = FormKeys.isTakeOver(payload)
-            SignaturePreviewBox(
-                label = if (isTakeOverSig) "Tanda Tangan Suami / Istri (Dantal — jika bukan Janda/Duda)" else "Tanda Tangan Suami / Istri (Khusus Take Over)",
+            SignatureSlotCard(
+                label = if (isTakeOverSig) "2. Suami / Istri (Dantal Take Over)" else "2. Suami / Istri (Khusus Take Over)",
+                subtitle = "Dicetak pada Dantal Anggota (bila peminjam bukan Janda/Duda).",
                 encoded = v(FormKeys.SIG_PASANGAN),
-                onTapEdit = { activeSigTarget = FormKeys.SIG_PASANGAN to "Tanda Tangan Pasangan" }
+                onSave = { onUpdate(FormKeys.SIG_PASANGAN, it) },
+                testTagPrefix = "wizard_pasangan_sig"
             )
-            SignaturePreviewBox(
-                label = "Tanda Tangan Petugas / Kacab",
-                encoded = v(FormKeys.SIG_PETUGAS),
-                onTapEdit = { activeSigTarget = FormKeys.SIG_PETUGAS to "Tanda Tangan Petugas" }
+            SignatureSlotCard(
+                label = "3. AO (Account Officer)",
+                subtitle = "Pembukaan Rekening (Petugas), Blokir Pencairan hal. 2, & TTU.",
+                encoded = v(FormKeys.SIG_AO),
+                onSave = { onUpdate(FormKeys.SIG_AO, it) },
+                testTagPrefix = "wizard_ao_sig"
+            )
+            SignatureSlotCard(
+                label = "4. Admin (Pemeriksa)",
+                subtitle = "Pembukaan Rekening (Diperiksa), Beda Identitas (tengah), & TTPJ (tengah).",
+                encoded = v(FormKeys.SIG_ADMIN),
+                onSave = { onUpdate(FormKeys.SIG_ADMIN, it) },
+                testTagPrefix = "wizard_admin_sig"
+            )
+            SignatureSlotCard(
+                label = "5. Kepala Cabang",
+                subtitle = "Aplikasi hal. 2, Pembukaan Rek, TTU, SPM Dantal, Beda Identitas (kanan), TTPJ (kanan), & SPK hal. 3.",
+                encoded = v(FormKeys.SIG_KACAB),
+                onSave = { onUpdate(FormKeys.SIG_KACAB, it) },
+                testTagPrefix = "wizard_kacab_sig"
             )
         }
-    }
-
-    activeSigTarget?.let { (key, title) ->
-        SignaturePadDialog(
-            title = title,
-            initialEncoded = v(key),
-            onDismiss = { activeSigTarget = null },
-            onSave = { encoded ->
-                onUpdate(key, encoded)
-                activeSigTarget = null
-            }
-        )
     }
 }
 
@@ -453,6 +470,8 @@ fun StepTandaTangan(
 fun StepPilihFormulirCetak(
     payload: Map<String, String>,
     selectedForms: Set<String>,
+    selectedFont: PdfFontOption,
+    onSelectFont: (PdfFontOption) -> Unit,
     onToggleForm: (String) -> Unit,
     onSelectAll: () -> Unit,
     onOpenPreview: () -> Unit,
@@ -576,6 +595,22 @@ fun StepPilihFormulirCetak(
             }
 
             Spacer(Modifier.height(6.dp))
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    CompactPdfFontSelector(
+                        selectedFont = selectedFont,
+                        onSelectFont = onSelectFont
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
 
             if (isTakeOver && missingDantal.isNotEmpty()) {
                 Surface(

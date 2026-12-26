@@ -1,15 +1,18 @@
 package com.example.ui.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,11 +42,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,14 +62,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.ApplicationStatus
 import com.example.model.BranchDefaults
+import com.example.model.FormKeys
 import com.example.model.LoanApplicationDoc
 import com.example.ui.AppsUiState
 import com.example.ui.theme.AmberContainer
@@ -73,7 +85,11 @@ import com.example.ui.theme.EmeraldReady
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.KopnusNavy
 import com.example.ui.theme.KopnusNavyDark
+import com.example.ui.theme.KopnusNavyMid
 import com.example.ui.theme.PosOrange
+import com.example.ui.theme.PosOrangeBright
+import com.example.ui.theme.PosOrangeContainer
+import com.example.ui.theme.PosOrangeDark
 import com.example.util.IndoFormat
 
 @Composable
@@ -97,8 +113,10 @@ fun HomeScreen(
                 onClick = onCreateNew,
                 containerColor = PosOrange,
                 contentColor = Color.White,
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
+                shape = RoundedCornerShape(18.dp),
                 icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("Pengajuan Baru") },
+                text = { Text("Pengajuan Baru", fontWeight = FontWeight.Bold) },
                 modifier = Modifier.testTag("new_application_fab")
             )
         }
@@ -108,50 +126,91 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Hero Header Banner
+            // Elegant Gradient Navy Hero Header with subtle warm Orange glow arc
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                     .background(
-                        Brush.horizontalGradient(listOf(KopnusNavyDark, KopnusNavy))
+                        Brush.linearGradient(
+                            colors = listOf(KopnusNavyDark, KopnusNavy, KopnusNavyMid)
+                        )
                     )
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .drawBehind {
+                        // Subtle glowing orange aura at top-right corner
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    PosOrange.copy(alpha = 0.32f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.92f, size.height * 0.12f),
+                                radius = size.width * 0.58f
+                            ),
+                            radius = size.width * 0.58f,
+                            center = Offset(size.width * 0.92f, size.height * 0.12f)
+                        )
+                        // Thin vibrant orange bottom ribbon accent
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(PosOrange, PosOrangeBright, Color.Transparent)
+                            ),
+                            topLeft = Offset(0f, size.height - 4.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(size.width, 4.dp.toPx())
+                        )
+                    }
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.kopnuspos_app_logo),
+                                contentDescription = "Logo KopnusForm",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "KopnusForm",
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                             Text(
-                                text = "Cabang ${branchDefaults.namaCabang.ifBlank { "Kopnuspos" }} • Mode Offline",
+                                text = "Cabang ${branchDefaults.namaCabang.ifBlank { "Kopnuspos" }} • 100% Offline",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.78f),
+                                color = Color.White.copy(alpha = 0.80f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                         Surface(
-                            color = Color.White.copy(alpha = 0.16f),
+                            color = PosOrange.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, PosOrangeBright.copy(alpha = 0.55f)),
                             shape = RoundedCornerShape(999.dp)
                         ) {
                             Text(
                                 text = "14 Form A4",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFFD8BA),
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
                     }
 
-                    // Summary KPI strip
+                    // Summary KPI glass cards
                     val allItems = (appsState as? AppsUiState.Success)?.items.orEmpty()
                     val drafts = allItems.count { it.parsedStatus == ApplicationStatus.DRAFT }
                     val ready = allItems.count { it.parsedStatus == ApplicationStatus.READY }
@@ -161,9 +220,9 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        SummaryChip("Total", allItems.size.toString(), Modifier.weight(1f))
-                        SummaryChip("Draf", drafts.toString(), Modifier.weight(1f))
-                        SummaryChip("Siap Cetak", (ready + printed).toString(), Modifier.weight(1f))
+                        SummaryChip("Total Berkas", allItems.size.toString(), Color.White, Modifier.weight(1f))
+                        SummaryChip("Draf", drafts.toString(), PosOrangeBright, Modifier.weight(1f))
+                        SummaryChip("Siap / Cetak", (ready + printed).toString(), Color(0xFF6EE7B7), Modifier.weight(1f))
                     }
                 }
             }
@@ -172,27 +231,40 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Cari nama nasabah, NIK, atau Nopen…") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotBlank()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Hapus pencarian")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    shadowElevation = 2.dp,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Cari nama nasabah, NIK, atau Nopen…") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = KopnusNavy) },
+                        trailingIcon = {
+                            if (searchQuery.isNotBlank()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Hapus pencarian")
+                                }
                             }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("search_input")
-                )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PosOrange,
+                            unfocusedBorderColor = Color.Transparent,
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("search_input")
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -200,16 +272,25 @@ fun HomeScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val chipColors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = KopnusNavy,
+                        selectedLabelColor = Color.White,
+                        selectedLeadingIconColor = PosOrangeBright
+                    )
                     FilterChip(
                         selected = statusFilter == null,
                         onClick = { statusFilter = null },
-                        label = { Text("Semua") }
+                        label = { Text("Semua") },
+                        shape = RoundedCornerShape(999.dp),
+                        colors = chipColors
                     )
                     ApplicationStatus.entries.forEach { st ->
                         FilterChip(
                             selected = statusFilter == st,
                             onClick = { statusFilter = if (statusFilter == st) null else st },
-                            label = { Text(st.label) }
+                            label = { Text(st.label) },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = chipColors
                         )
                     }
                 }
@@ -219,7 +300,7 @@ fun HomeScreen(
             when (appsState) {
                 AppsUiState.Loading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = PosOrange)
                     }
                 }
                 is AppsUiState.Error -> {
@@ -257,7 +338,7 @@ fun HomeScreen(
                     } else {
                         LazyColumn(
                             contentPadding = PaddingValues(
-                                start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp
+                                start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
@@ -301,23 +382,40 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SummaryChip(label: String, value: String, modifier: Modifier = Modifier) {
+private fun SummaryChip(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
     Surface(
         modifier = modifier,
-        color = Color.White.copy(alpha = 0.13f),
-        shape = RoundedCornerShape(12.dp)
+        color = Color.White.copy(alpha = 0.11f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        shape = RoundedCornerShape(14.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Box(
+                modifier = Modifier
+                    .width(22.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(accent)
+            )
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
                 fontFamily = JetBrainsMono,
+                fontWeight = FontWeight.Bold,
                 color = Color.White
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.78f)
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -337,6 +435,11 @@ private fun LoanApplicationCard(
         ApplicationStatus.READY -> EmeraldContainer to EmeraldReady
         ApplicationStatus.PRINTED -> MaterialTheme.colorScheme.primaryContainer to KopnusNavy
     }
+    val stripColor = when (doc.parsedStatus) {
+        ApplicationStatus.DRAFT -> PosOrange
+        ApplicationStatus.READY -> EmeraldReady
+        ApplicationStatus.PRINTED -> KopnusNavy
+    }
     val progress = doc.completionFraction()
 
     Card(
@@ -344,154 +447,165 @@ private fun LoanApplicationCard(
             .fillMaxWidth()
             .clickable(onClick = onEdit)
             .testTag("application_card_${doc.id}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.SpaceBetween
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(stripColor)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = doc.customerName.ifBlank { "Nasabah Baru" },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    val mutasiTag = if (com.example.model.FormKeys.isGajiDiKantorPos(doc.payload)) {
-                        "${doc.mitraBayar.ifBlank { "TASPEN" }} (Pos)"
-                    } else {
-                        "${doc.mitraBayar.ifBlank { "TASPEN" }} (Mutasi)"
-                    }
-                    Text(
-                        text = listOfNotNull(
-                            doc.nopen.takeIf { it.isNotBlank() }?.let { "Nopen: $it" },
-                            mutasiTag,
-                            doc.parsedJenis.label
-                        ).joinToString(" • "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = statusColors.first,
-                        shape = RoundedCornerShape(999.dp)
-                    ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = doc.parsedStatus.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = statusColors.second,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            text = doc.customerName.ifBlank { "Nasabah Baru" },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        val mutasiTag = if (FormKeys.isGajiDiKantorPos(doc.payload)) {
+                            "${doc.mitraBayar.ifBlank { "TASPEN" }} (Pos)"
+                        } else {
+                            "${doc.mitraBayar.ifBlank { "TASPEN" }} (Mutasi)"
+                        }
+                        Text(
+                            text = listOfNotNull(
+                                doc.nopen.takeIf { it.isNotBlank() }?.let { "Nopen: $it" },
+                                mutasiTag,
+                                doc.parsedJenis.label
+                            ).joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi pengajuan")
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            color = statusColors.first,
+                            shape = RoundedCornerShape(999.dp)
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("Edit Data") },
-                                leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                                onClick = { menuExpanded = false; onEdit() }
+                            Text(
+                                text = doc.parsedStatus.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = statusColors.second,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
-                            DropdownMenuItem(
-                                text = { Text("Duplikat") },
-                                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
-                                onClick = { menuExpanded = false; onDuplicate() }
+                        }
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.Rounded.MoreVert, contentDescription = "Opsi pengajuan")
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit Data") },
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                    onClick = { menuExpanded = false; onEdit() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Duplikat") },
+                                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                                    onClick = { menuExpanded = false; onDuplicate() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Hapus", color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
+                                    onClick = { menuExpanded = false; onDelete() }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Plafon Pinjaman",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (doc.plafon > 0L) IndoFormat.formatRupiahPrefix(doc.plafon) else "Belum diisi",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontFamily = JetBrainsMono,
+                            fontWeight = FontWeight.Bold,
+                            color = KopnusNavy
+                        )
+                    }
+
+                    Surface(
+                        onClick = onPrint,
+                        shape = RoundedCornerShape(12.dp),
+                        color = PosOrangeContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Print,
+                                contentDescription = "Cetak PDF A4",
+                                tint = PosOrangeDark,
+                                modifier = Modifier.size(18.dp)
                             )
-                            DropdownMenuItem(
-                                text = { Text("Hapus", color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
-                                onClick = { menuExpanded = false; onDelete() }
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "${doc.selectedForms.size.coerceAtLeast(1)} Form",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = PosOrangeDark
                             )
                         }
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
+                // Completion bar
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(99.dp)),
+                        color = if (progress >= 0.85f) EmeraldReady else PosOrange,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                     Text(
-                        text = "Plafon Pinjaman",
+                        text = "${(progress * 100).toInt()}%",
                         style = MaterialTheme.typography.labelSmall,
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = if (doc.plafon > 0L) IndoFormat.formatRupiahPrefix(doc.plafon) else "Belum diisi",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
-
-                Surface(
-                    onClick = onPrint,
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Print,
-                            contentDescription = "Cetak PDF A4",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "${doc.selectedForms.size.coerceAtLeast(1)} Form",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-
-            // Completion bar
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(99.dp)),
-                    color = if (progress >= 0.85f) EmeraldReady else PosOrange,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-                Text(
-                    text = "${(progress * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = JetBrainsMono,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
@@ -508,19 +622,21 @@ private fun EmptyStateView(isFiltered: Boolean, onCreateNew: () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .size(76.dp)
+                .size(84.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(
+                    Brush.linearGradient(listOf(KopnusNavy, PosOrange))
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Rounded.Description,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(38.dp)
+                tint = Color.White,
+                modifier = Modifier.size(40.dp)
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
             text = if (isFiltered) "Tidak ada data yang cocok" else "Belum ada pengajuan nasabah",
             style = MaterialTheme.typography.titleMedium,
@@ -539,9 +655,9 @@ private fun EmptyStateView(isFiltered: Boolean, onCreateNew: () -> Unit) {
         if (!isFiltered) {
             Spacer(Modifier.height(20.dp))
             TextButton(onClick = onCreateNew) {
-                Icon(Icons.Rounded.Add, contentDescription = null)
+                Icon(Icons.Rounded.Add, contentDescription = null, tint = PosOrangeDark)
                 Spacer(Modifier.width(6.dp))
-                Text("Mulai Pengajuan Pertama")
+                Text("Mulai Pengajuan Pertama", color = PosOrangeDark, fontWeight = FontWeight.Bold)
             }
         }
     }

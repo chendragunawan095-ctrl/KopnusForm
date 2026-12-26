@@ -11,6 +11,8 @@ import com.example.model.ExtraFormKeys
 import com.example.model.FormKeys
 import com.example.model.KopnusFormType
 import com.example.model.LoanApplicationDoc
+import com.example.model.PdfFontOption
+import com.example.model.PdfInkColor
 import com.example.pdf.GeneratedPdfBundle
 import com.example.pdf.KopnusPdfEngine
 import kotlinx.coroutines.CancellationException
@@ -80,6 +82,12 @@ class KopnusViewModel(
 
     private val _pdfState = MutableStateFlow<PdfGenState>(PdfGenState.Idle)
     val pdfState: StateFlow<PdfGenState> = _pdfState.asStateFlow()
+
+    private val _selectedFont = MutableStateFlow(calibrationStore.getSelectedFont())
+    val selectedFont: StateFlow<PdfFontOption> = _selectedFont.asStateFlow()
+
+    private val _selectedInk = MutableStateFlow(calibrationStore.getSelectedInk())
+    val selectedInk: StateFlow<PdfInkColor> = _selectedInk.asStateFlow()
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -331,14 +339,33 @@ class KopnusViewModel(
                 put(FormKeys.CCO_NAMA, defaults.ccoNama)
                 put(FormKeys.CCO_NIK, defaults.ccoNik)
                 put(FormKeys.MENGETAHUI_NAMA, defaults.mengetahuiNama)
+                put(FormKeys.MENGETAHUI_NIK, defaults.kacabNik)
                 put(FormKeys.MENGETAHUI_JABATAN, defaults.mengetahuiJabatan)
                 put(FormKeys.DANTAL_TRANSFER_NAMA, defaults.kacabNama.ifBlank { defaults.mengetahuiNama })
                 put(FormKeys.DANTAL_TRANSFER_JABATAN, defaults.mengetahuiJabatan)
                 put(FormKeys.DANTAL_TRANSFER_NOREK, defaults.kacabNoRek)
+                if (defaults.aoSignature.isNotBlank()) put(FormKeys.SIG_AO, defaults.aoSignature)
+                if (defaults.adminSignature.isNotBlank()) put(FormKeys.SIG_ADMIN, defaults.adminSignature)
+                if (defaults.kacabSignature.isNotBlank()) put(FormKeys.SIG_KACAB, defaults.kacabSignature)
             }
             st.copy(payload = updated, isDirty = true)
         }
-        _snackbarMessage.value = "Data petugas diperbarui dari Pengaturan Cabang."
+        _snackbarMessage.value = "Data petugas & TTD cabang diperbarui."
+    }
+
+    fun selectPdfFont(font: PdfFontOption) {
+        calibrationStore.setSelectedFont(font)
+        _selectedFont.value = font
+    }
+
+    fun selectPdfInk(ink: PdfInkColor) {
+        calibrationStore.setSelectedInk(ink)
+        _selectedInk.value = ink
+    }
+
+    fun applyFontAndRegenerate(context: Context, font: PdfFontOption) {
+        selectPdfFont(font)
+        generatePdf(context)
     }
 
     fun applyCalibrationAndRegenerate(context: Context, formCode: String, xMm: Float, yMm: Float) {

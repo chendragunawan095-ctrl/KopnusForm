@@ -62,17 +62,19 @@ object FormDrawersPrimary {
         ctx.drawCheck(0.440f, 0.256f, 8.0f, rumah.contains("Dinas", true))
         ctx.drawCheck(0.604f, 0.256f, 8.0f, rumah.contains("Kontrak", true) || rumah.contains("Sewa", true))
 
-        // Alamat sesuai Domisili
-        val addrDom = if (ctx.get(FormKeys.DOMISILI_SAMA_KTP) != "false") addrKtp else listOf(
-            ctx.get(FormKeys.ALAMAT_DOMISILI),
-            ctx.get(FormKeys.RT_RW_DOMISILI).takeIf { it.isNotBlank() }?.let { "RT/RW $it" }.orEmpty(),
-            ctx.get(FormKeys.KEL_DOMISILI).takeIf { it.isNotBlank() }?.let { "Kel. $it" }.orEmpty()
-        ).filter { it.isNotBlank() }.joinToString(", ")
-        ctx.drawText(addrDom, 0.252f, 0.276f, sizePt = 7.8f, maxWidthN = 0.66f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.KEC_DOMISILI, FormKeys.KEC_KTP), 0.360f, 0.295f, sizePt = 7.8f, maxWidthN = 0.21f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.KOTA_DOMISILI, FormKeys.KOTA_KTP), 0.715f, 0.295f, sizePt = 7.8f, maxWidthN = 0.20f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.KODE_POS_DOMISILI, FormKeys.KODE_POS_KTP), 0.360f, 0.314f, sizePt = 7.8f, maxWidthN = 0.21f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.TINGGAL_SEJAK_DOMISILI, FormKeys.TINGGAL_SEJAK_KTP), 0.715f, 0.314f, sizePt = 7.8f, maxWidthN = 0.20f)
+        // Alamat sesuai Domisili (dibiarkan kosong bila sama dengan KTP — sesuai verifikasi admin)
+        if (ctx.get(FormKeys.DOMISILI_SAMA_KTP) == "false") {
+            val addrDom = listOf(
+                ctx.get(FormKeys.ALAMAT_DOMISILI),
+                ctx.get(FormKeys.RT_RW_DOMISILI).takeIf { it.isNotBlank() }?.let { "RT/RW $it" }.orEmpty(),
+                ctx.get(FormKeys.KEL_DOMISILI).takeIf { it.isNotBlank() }?.let { "Kel. $it" }.orEmpty()
+            ).filter { it.isNotBlank() }.joinToString(", ")
+            ctx.drawText(addrDom, 0.252f, 0.276f, sizePt = 7.8f, maxWidthN = 0.66f)
+            ctx.drawText(ctx.get(FormKeys.KEC_DOMISILI), 0.360f, 0.295f, sizePt = 7.8f, maxWidthN = 0.21f)
+            ctx.drawText(ctx.get(FormKeys.KOTA_DOMISILI), 0.715f, 0.295f, sizePt = 7.8f, maxWidthN = 0.20f)
+            ctx.drawText(ctx.get(FormKeys.KODE_POS_DOMISILI), 0.360f, 0.314f, sizePt = 7.8f, maxWidthN = 0.21f)
+            ctx.drawText(ctx.get(FormKeys.TINGGAL_SEJAK_DOMISILI), 0.715f, 0.314f, sizePt = 7.8f, maxWidthN = 0.20f)
+        }
 
         // INFORMASI DATA PENSIUN
         ctx.drawText(ctx.get(FormKeys.NOPEN), 0.252f, 0.365f, sizePt = 8.0f, maxWidthN = 0.31f, bold = true)
@@ -102,12 +104,7 @@ object FormDrawersPrimary {
         ctx.drawText(ctx.get(FormKeys.KOTA_AW), 0.715f, 0.513f, sizePt = 7.7f, maxWidthN = 0.20f)
         ctx.drawText(ctx.get(FormKeys.KODE_POS_AW), 0.360f, 0.531f, sizePt = 7.7f, maxWidthN = 0.21f)
         ctx.drawText(ctx.get(FormKeys.TINGGAL_SEJAK_AW), 0.715f, 0.531f, sizePt = 7.7f, maxWidthN = 0.20f)
-        // Domisili Ahli Waris (mirrors KTP ahli waris if filled)
-        ctx.drawText(addrAw, 0.252f, 0.550f, sizePt = 7.7f, maxWidthN = 0.66f)
-        ctx.drawText(ctx.get(FormKeys.KEC_AW), 0.360f, 0.569f, sizePt = 7.7f, maxWidthN = 0.21f)
-        ctx.drawText(ctx.get(FormKeys.KOTA_AW), 0.715f, 0.569f, sizePt = 7.7f, maxWidthN = 0.20f)
-        ctx.drawText(ctx.get(FormKeys.KODE_POS_AW), 0.360f, 0.587f, sizePt = 7.7f, maxWidthN = 0.21f)
-        ctx.drawText(ctx.get(FormKeys.TINGGAL_SEJAK_AW), 0.715f, 0.587f, sizePt = 7.7f, maxWidthN = 0.20f)
+        // Domisili Ahli Waris dibiarkan kosong sesuai contoh terverifikasi admin
         ctx.drawText(ctx.get(FormKeys.TELP_AW), 0.300f, 0.606f, sizePt = 7.7f, maxWidthN = 0.25f)
         ctx.drawText(ctx.get(FormKeys.HP_AW), 0.675f, 0.606f, sizePt = 7.8f, maxWidthN = 0.25f)
 
@@ -169,19 +166,16 @@ object FormDrawersPrimary {
         ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.185f, 0.533f, sizePt = 7.8f, maxWidthN = 0.26f, bold = true)
         ctx.drawText(ctx.get(FormKeys.NOPEN), 0.185f, 0.548f, sizePt = 7.8f, maxWidthN = 0.26f)
 
-        // KSP Nusantara
-        ctx.drawSignatureBox(FormKeys.SIG_PETUGAS, 0.595f, 0.468f, 0.775f, 0.522f, strokePt = 1.3f)
-        ctx.drawText(ctx.upper(FormKeys.PETUGAS_NAMA), 0.578f, 0.533f, sizePt = 7.8f, maxWidthN = 0.26f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.PETUGAS_NIK), 0.578f, 0.548f, sizePt = 7.8f, maxWidthN = 0.26f)
+        // KSP Nusantara — ditandatangani Kepala Cabang (sesuai verifikasi admin)
+        val kacabNama = ctx.upper(FormKeys.MENGETAHUI_NAMA).ifBlank { ctx.upper(FormKeys.PETUGAS_NAMA) }
+        val kacabNik = ctx.get(FormKeys.MENGETAHUI_NIK).ifBlank { ctx.get(FormKeys.PETUGAS_NIK) }
+        ctx.drawRoleSignatureBox(FormKeys.SIG_KACAB, 0.595f, 0.468f, 0.775f, 0.522f, strokePt = 1.3f)
+        ctx.drawText(kacabNama, 0.578f, 0.533f, sizePt = 7.8f, maxWidthN = 0.26f, bold = true)
+        ctx.drawText(kacabNik, 0.578f, 0.548f, sizePt = 7.8f, maxWidthN = 0.26f)
     }
 
     fun drawPembukaanRekPage1(ctx: PdfDrawContext) {
-        // Header box right corner
-        ctx.drawText(ctx.get(FormKeys.TGL_PEMBUKAAN).ifBlank { ctx.get(FormKeys.TGL_SURAT) }, 0.835f, 0.015f, 6.2f, 0.14f)
-        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.835f, 0.024f, 6.2f, 0.14f)
-        ctx.drawText(ctx.get(FormKeys.NO_REK_KREDIT), 0.835f, 0.032f, 6.2f, 0.14f)
-        ctx.drawText(ctx.get(FormKeys.NO_ANGGOTA), 0.835f, 0.041f, 6.2f, 0.14f)
-        ctx.drawText(ctx.get(FormKeys.NO_PK), 0.835f, 0.049f, 6.2f, 0.14f)
+        // Kotak kanan atas (Tgl Pembukaan / No Rek / No PK) dikosongkan sesuai verifikasi admin
 
         // DATA ANGGOTA
         val layanan = ctx.get(FormKeys.JENIS_LAYANAN)
@@ -210,7 +204,7 @@ object FormDrawersPrimary {
         if (bd.isNotBlank()) ctx.drawSpacedChars(bd, 0.370f, 0.135f, 0.014f, 6.2f)
         if (bm.isNotBlank()) ctx.drawSpacedChars(bm, 0.404f, 0.135f, 0.014f, 6.2f)
         if (by.isNotBlank()) ctx.drawSpacedChars(by, 0.436f, 0.135f, 0.014f, 6.2f)
-        ctx.drawText(ctx.get(FormKeys.JUMLAH_TANGGUNGAN), 0.762f, 0.135f, 6.4f, 0.04f)
+        // No. 9 Jumlah Tanggungan dikosongkan sesuai verifikasi admin
 
         // Identitas & No Kartu
         val jenisId = ctx.get(FormKeys.JENIS_IDENTITAS)
@@ -244,70 +238,45 @@ object FormDrawersPrimary {
         ctx.drawCheck(0.752f, 0.197f, 6.0f, ctx.get(FormKeys.KEWARGANEGARAAN).equals("WNI", true))
         ctx.drawText(ctx.get(FormKeys.NPWP), 0.185f, 0.212f, 6.2f, 0.38f)
 
-        // Alamat Domisili
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.ALAMAT_DOMISILI, FormKeys.ALAMAT_KTP), 0.175f, 0.226f, 6.2f, 0.34f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.RT_RW_DOMISILI, FormKeys.RT_RW_KTP), 0.562f, 0.226f, 6.0f, 0.07f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.KEL_DOMISILI, FormKeys.KEL_KTP), 0.692f, 0.226f, 6.0f, 0.11f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.KEC_DOMISILI, FormKeys.KEC_KTP), 0.858f, 0.226f, 6.0f, 0.11f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.KOTA_DOMISILI, FormKeys.KOTA_KTP), 0.692f, 0.238f, 6.0f, 0.12f)
-        ctx.drawText(ctx.domisiliOrKtp(FormKeys.KODE_POS_DOMISILI, FormKeys.KODE_POS_KTP), 0.865f, 0.238f, 6.0f, 0.09f)
+        // No. 18 Alamat Domisili: hanya diisi jika berbeda dari KTP
+        if (ctx.get(FormKeys.DOMISILI_SAMA_KTP) == "false") {
+            ctx.drawText(ctx.get(FormKeys.ALAMAT_DOMISILI), 0.175f, 0.226f, 6.2f, 0.34f)
+            ctx.drawText(ctx.get(FormKeys.RT_RW_DOMISILI), 0.562f, 0.226f, 6.0f, 0.07f)
+            ctx.drawText(ctx.get(FormKeys.KEL_DOMISILI), 0.692f, 0.226f, 6.0f, 0.11f)
+            ctx.drawText(ctx.get(FormKeys.KEC_DOMISILI), 0.858f, 0.226f, 6.0f, 0.11f)
+            ctx.drawText(ctx.get(FormKeys.KOTA_DOMISILI), 0.692f, 0.238f, 6.0f, 0.12f)
+            ctx.drawText(ctx.get(FormKeys.KODE_POS_DOMISILI), 0.865f, 0.238f, 6.0f, 0.09f)
+        }
 
-        // Status Rumah, Telp, HP, Email
+        // No. 19 Status Rumah, 21. HP, 22. Alamat Surat (No. 20 Telp & 23 Email dikosongkan)
         val rumah = ctx.get(FormKeys.STATUS_RUMAH)
         ctx.drawCheck(0.184f, 0.251f, 6.0f, rumah.contains("Sendiri", true) || rumah.contains("Pribadi", true))
         ctx.drawCheck(0.346f, 0.251f, 6.0f, rumah.contains("Sewa", true) || rumah.contains("Kontrak", true))
-        ctx.drawText(ctx.get(FormKeys.TELP_RUMAH), 0.515f, 0.251f, 6.2f, 0.12f)
         ctx.drawText(ctx.get(FormKeys.NO_HP), 0.690f, 0.251f, 6.2f, 0.22f)
         ctx.drawCheck(0.246f, 0.264f, 6.0f, ctx.get(FormKeys.ALAMAT_SURAT).contains("Identitas", true))
         ctx.drawCheck(0.376f, 0.264f, 6.0f, ctx.get(FormKeys.ALAMAT_SURAT).contains("Domisili", true))
-        ctx.drawText(ctx.get(FormKeys.EMAIL), 0.690f, 0.264f, 6.0f, 0.25f)
 
-        // Kontak Darurat / Ahli Waris
-        ctx.drawText(ctx.upper(FormKeys.NAMA_AHLI_WARIS), 0.175f, 0.289f, 6.4f, 0.28f, bold = true)
-        ctx.drawText(ctx.get(FormKeys.HUBUNGAN_AHLI_WARIS), 0.515f, 0.289f, 6.2f, 0.12f)
-        ctx.drawText(ctx.get(FormKeys.HP_AW).ifBlank { ctx.get(FormKeys.TELP_AW) }, 0.720f, 0.289f, 6.2f, 0.22f)
-        ctx.drawText(ctx.get(FormKeys.ALAMAT_AHLI_WARIS), 0.175f, 0.303f, 6.0f, 0.34f)
-        ctx.drawText(ctx.get(FormKeys.RT_RW_AW), 0.562f, 0.303f, 5.8f, 0.07f)
-        ctx.drawText(ctx.get(FormKeys.KEL_AW), 0.692f, 0.303f, 5.8f, 0.11f)
-        ctx.drawText(ctx.get(FormKeys.KEC_AW), 0.858f, 0.303f, 5.8f, 0.11f)
-        ctx.drawText(ctx.get(FormKeys.KOTA_AW), 0.692f, 0.315f, 5.8f, 0.12f)
-        ctx.drawText(ctx.get(FormKeys.KODE_POS_AW), 0.865f, 0.315f, 5.8f, 0.09f)
+        // No. 24–27 Kontak Darurat (tidak satu rumah) dikosongkan sesuai verifikasi admin
 
-        // DATA PEKERJAAN
+        // DATA PEKERJAAN — hanya 28 (Pekerjaan), 37 (Sumber Dana = Gaji), 38 (Tujuan Rek = Lainnya)
         val pek = ctx.get(FormKeys.PEKERJAAN)
-        ctx.drawCheck(0.184f, 0.343f, 6.0f, pek.contains("Negeri", true) || pek.contains("PNS", true) || pek.contains("Pensiun", true))
+        val isPensiunan = pek.contains("Pensiun", true) || pek.isBlank()
+        ctx.drawCheck(0.184f, 0.343f, 6.0f, !isPensiunan && (pek.contains("Negeri", true) || pek.contains("PNS", true)))
         ctx.drawCheck(0.292f, 0.343f, 6.0f, pek.contains("Karyawan", true))
         ctx.drawCheck(0.415f, 0.343f, 6.0f, pek.contains("ABRI", true) || pek.contains("TNI", true) || pek.contains("Polri", true))
         ctx.drawCheck(0.528f, 0.343f, 6.0f, pek.contains("Wiraswasta", true))
-        val gajiPens = IndoFormat.parseLongSafe(ctx.get(FormKeys.GAJI_PENSIUN))
-        val pengh = IndoFormat.parseLongSafe(ctx.get(FormKeys.PENGHASILAN_BULAN)).takeIf { it > 0L } ?: gajiPens
-        if (pengh > 0L) ctx.drawText("Rp ${IndoFormat.formatRupiah(pengh)}", 0.175f, 0.358f, 6.2f, 0.25f)
-        ctx.drawRupiahAmount(FormKeys.PENGELUARAN_BULAN, 0.545f, 0.358f, 6.2f, 0.22f)
-        ctx.drawText(ctx.get(FormKeys.NAMA_INSTANSI), 0.175f, 0.371f, 6.0f, 0.25f)
-        ctx.drawText(ctx.get(FormKeys.JENIS_USAHA), 0.545f, 0.371f, 6.0f, 0.28f)
-        ctx.drawText(ctx.get(FormKeys.ALAMAT_KANTOR), 0.175f, 0.384f, 6.0f, 0.32f)
-        ctx.drawText(ctx.get(FormKeys.JABATAN), 0.175f, 0.422f, 6.0f, 0.25f)
+        ctx.drawCheck(0.625f, 0.343f, 6.0f, isPensiunan || pek.contains("Lain", true))
 
-        val sd = ctx.get(FormKeys.SUMBER_DANA)
-        ctx.drawCheck(0.205f, 0.435f, 6.0f, sd.contains("Usaha", true))
-        ctx.drawCheck(0.440f, 0.435f, 6.0f, sd.contains("Gaji", true) || sd.isBlank())
-        ctx.drawCheck(0.322f, 0.449f, 6.0f, ctx.get(FormKeys.TUJUAN_PINJAMAN).contains("Investasi", true))
-        ctx.drawCheck(0.440f, 0.449f, 6.0f, ctx.get(FormKeys.TUJUAN_PINJAMAN).contains("Konsumsi", true))
+        ctx.drawCheck(0.440f, 0.435f, 6.0f, true) // 37. Sumber Dana: Gaji
+        ctx.drawCheck(0.556f, 0.449f, 6.0f, true) // 38. Tujuan Pembukaan Rekening: Lainnya
 
-        val gKotor = IndoFormat.parseLongSafe(ctx.get(FormKeys.GAJI_KOTOR)).takeIf { it > 0L } ?: gajiPens
-        if (gKotor > 0L) ctx.drawText(IndoFormat.formatRupiah(gKotor), 0.245f, 0.502f, 6.2f, 0.18f)
-        ctx.drawRupiahAmount(FormKeys.GAJI_BERSIH, 0.655f, 0.502f, 6.2f, 0.18f)
-        ctx.drawRupiahAmount(FormKeys.TOTAL_POTONGAN_GAJI, 0.245f, 0.514f, 6.2f, 0.18f)
-        ctx.drawText(ctx.get(FormKeys.NAMA_REFERENSI), 0.760f, 0.593f, 6.0f, 0.20f)
+        // No. 29–36, 39–50, 55–56, 59–61, Catatan #4 & Nota Aplikasi dikosongkan sesuai verifikasi admin
 
-        // KHUSUS ANGGOTA PINJAMAN
+        // KHUSUS ANGGOTA PINJAMAN (hanya 51–54, 57–58)
         ctx.drawText(ctx.get(FormKeys.KANTOR_BAYAR_MANFAAT), 0.220f, 0.620f, 6.2f, 0.28f)
         ctx.drawText(ctx.get(FormKeys.MITRA_BAYAR), 0.760f, 0.620f, 6.2f, 0.20f)
         ctx.drawText(ctx.get(FormKeys.NO_SK_PENSIUN), 0.220f, 0.633f, 6.2f, 0.28f)
         ctx.drawText(ctx.get(FormKeys.NOPEN), 0.760f, 0.633f, 6.2f, 0.20f, bold = true)
-        val jenis = JenisPinjaman.safeParse(ctx.get(FormKeys.JENIS_PINJAMAN))
-        ctx.drawCheck(0.236f, 0.646f, 6.2f, jenis != JenisPinjaman.MIKRO)
-        ctx.drawCheck(0.295f, 0.646f, 6.2f, jenis == JenisPinjaman.MIKRO)
         val plafon = IndoFormat.parseLongSafe(ctx.get(FormKeys.PLAFON))
         if (plafon > 0L) {
             ctx.drawText(IndoFormat.formatRupiah(plafon), 0.245f, 0.660f, 6.4f, 0.13f, bold = true)
@@ -315,41 +284,25 @@ object FormDrawersPrimary {
         }
         ctx.drawText(ctx.get(FormKeys.JANGKA_WAKTU), 0.858f, 0.660f, 6.2f, 0.05f, align = Paint.Align.CENTER)
 
-        // Kreditur lain (Take Over)
-        if (ctx.get(FormKeys.KREDITUR_ASAL).isNotBlank()) {
-            ctx.drawText(ctx.get(FormKeys.KREDITUR_ASAL), 0.155f, 0.686f, 6.0f, 0.12f)
-            ctx.drawText(ctx.get(FormKeys.NO_REK_KREDITUR_ASAL), 0.345f, 0.686f, 6.0f, 0.14f)
-            ctx.drawRupiahAmount(FormKeys.SISA_ANGSURAN_ASAL, 0.605f, 0.686f, 6.0f, 0.12f)
-            ctx.drawText(ctx.get(FormKeys.SISA_TENOR_ASAL), 0.748f, 0.686f, 6.0f, 0.04f, align = Paint.Align.CENTER)
-        }
-        ctx.drawRupiahAmount(FormKeys.PENGHASILAN_PASANGAN, 0.245f, 0.713f, 6.2f, 0.18f)
-
-        // Rekening pencairan
-        val cara = ctx.get(FormKeys.CARA_PENCAIRAN)
-        ctx.drawCheck(0.465f, 0.795f, 6.2f, cara.contains("Tunai", true))
-        ctx.drawCheck(0.556f, 0.795f, 6.2f, cara.contains("Sendiri", true))
-        ctx.drawCheck(0.678f, 0.795f, 6.2f, cara.contains("Pihak Lain", true))
-        ctx.drawText(ctx.get(FormKeys.NO_REK_OREN), 0.238f, 0.835f, 6.0f, 0.11f)
-        ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.462f, 0.835f, 5.8f, 0.18f)
-        ctx.drawText(ctx.get(FormKeys.REK_PENCAIRAN_BANK).ifBlank { "KSP NUSANTARA" }, 0.770f, 0.835f, 5.8f, 0.18f)
-
-        // Tanda Tangan Pemohon & Petugas + Nota Aplikasi
+        // Tanda Tangan Pemohon & 3 Petugas (AO, Diperiksa Admin, Disetujui Kacab)
         val (d, m, y) = IndoFormat.splitDate(ctx.get(FormKeys.TGL_SURAT))
-        if (d.isNotBlank()) ctx.drawText("$d / $m / $y", 0.165f, 0.867f, 6.0f, 0.08f)
+        val kota = ctx.get(FormKeys.KOTA_SURAT)
+        ctx.drawText(kota, 0.055f, 0.867f, 5.8f, 0.09f)
+        if (d.isNotBlank()) ctx.drawText("$d/$m/$y", 0.165f, 0.867f, 5.6f, 0.08f)
         ctx.drawSignatureBox(FormKeys.SIG_NASABAH, 0.075f, 0.892f, 0.215f, 0.946f, strokePt = 1.1f)
         ctx.drawText(ctx.upper(FormKeys.NAMA_LENGKAP), 0.085f, 0.959f, 6.0f, 0.16f, bold = true)
 
-        ctx.drawSignatureBox(FormKeys.SIG_PETUGAS, 0.295f, 0.900f, 0.415f, 0.938f, strokePt = 1.0f)
-        ctx.drawText(ctx.get(FormKeys.PETUGAS_NAMA), 0.295f, 0.948f, 5.8f, 0.11f)
-        ctx.drawText(ctx.get(FormKeys.TGL_SURAT), 0.295f, 0.959f, 5.8f, 0.11f)
-        ctx.drawText(ctx.get(FormKeys.DIPERIKSA_OLEH), 0.455f, 0.948f, 5.8f, 0.11f)
-        ctx.drawText(ctx.get(FormKeys.MENGETAHUI_NAMA), 0.610f, 0.948f, 5.8f, 0.11f)
-
-        // Right-side Nota Aplikasi Persetujuan Pinjaman
-        if (plafon > 0L) ctx.drawText(IndoFormat.formatRupiah(plafon), 0.868f, 0.888f, 5.8f, 0.10f)
-        ctx.drawRupiahAmount(FormKeys.ANGSURAN, 0.868f, 0.898f, 5.8f, 0.10f)
-        ctx.drawText(ctx.get(FormKeys.TGL_MULAI), 0.868f, 0.927f, 5.8f, 0.10f)
-        ctx.drawText(ctx.get(FormKeys.TGL_JATUH_TEMPO), 0.868f, 0.946f, 5.8f, 0.10f)
+        // Petugas 1: AO
+        ctx.drawRoleSignatureBox(FormKeys.SIG_AO, 0.295f, 0.896f, 0.415f, 0.938f, strokePt = 1.0f)
+        ctx.drawText(ctx.upper(FormKeys.PETUGAS_NAMA), 0.295f, 0.948f, 5.8f, 0.12f, bold = true)
+        if (d.isNotBlank()) ctx.drawText("$d-$m", 0.295f, 0.959f, 5.6f, 0.10f)
+        // Petugas 2 (Diperiksa): Admin
+        ctx.drawRoleSignatureBox(FormKeys.SIG_ADMIN, 0.445f, 0.896f, 0.565f, 0.938f, fallbackKey = "", strokePt = 1.0f)
+        ctx.drawText(ctx.upper(FormKeys.DIPERIKSA_OLEH), 0.448f, 0.948f, 5.8f, 0.13f, bold = true)
+        if (d.isNotBlank()) ctx.drawText("$d-$m", 0.448f, 0.959f, 5.6f, 0.10f)
+        // Petugas 3 (Disetujui): Kepala Cabang
+        ctx.drawRoleSignatureBox(FormKeys.SIG_KACAB, 0.595f, 0.896f, 0.715f, 0.938f, fallbackKey = "", strokePt = 1.0f)
+        ctx.drawText(ctx.upper(FormKeys.MENGETAHUI_NAMA), 0.598f, 0.948f, 5.8f, 0.13f, bold = true)
     }
 
     fun drawTtuLandscape(ctx: PdfDrawContext) {
@@ -413,10 +366,11 @@ object FormDrawersPrimary {
             ctx.drawText(IndoFormat.formatDateLong(ctx.get(FormKeys.TGL_SURAT)), 0.168f, 0.808f, 9.2f, 0.20f)
         }
 
-        // Signatures
-        ctx.drawSignatureBox(FormKeys.SIG_PETUGAS, 0.100f, 0.848f, 0.220f, 0.910f, strokePt = 1.4f)
+        // Signatures (AO menyerahkan, Kacab mengetahui, Nasabah menerima)
+        ctx.drawRoleSignatureBox(FormKeys.SIG_AO, 0.100f, 0.848f, 0.220f, 0.910f, strokePt = 1.4f)
         ctx.drawText(ctx.upper(FormKeys.PETUGAS_NAMA), 0.155f, 0.922f, 8.8f, 0.14f, bold = true, align = Paint.Align.CENTER)
 
+        ctx.drawRoleSignatureBox(FormKeys.SIG_KACAB, 0.312f, 0.848f, 0.442f, 0.910f, fallbackKey = "", strokePt = 1.4f)
         val mengetahui = ctx.upper(FormKeys.MENGETAHUI_NAMA)
         if (mengetahui.isNotBlank() && mengetahui != "JON EKA SAPUTRA") {
             ctx.eraseRect(0.305f, 0.902f, 0.455f, 0.930f)

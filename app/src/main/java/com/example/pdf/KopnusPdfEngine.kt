@@ -10,6 +10,8 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import com.example.data.PrinterCalibrationStore
 import com.example.model.KopnusFormType
+import com.example.model.PdfFontOption
+import com.example.model.PdfInkColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -55,6 +57,10 @@ object KopnusPdfEngine {
             val outDir = File(context.cacheDir, "pdfs").apply { mkdirs() }
             val safeName = fileNamePrefix.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(40).ifBlank { "KopnusForm" }
             val outFile = File(outDir, "${safeName}.pdf")
+            val activeFont: PdfFontOption = calibration.getSelectedFont()
+            val activeInk: PdfInkColor = calibration.getSelectedInk()
+            val normalTf = activeFont.loadTypeface(context, bold = false)
+            val boldTf = activeFont.loadTypeface(context, bold = true)
 
             var globalPageNum = 1
             for (form in formsToRender) {
@@ -115,7 +121,11 @@ object KopnusPdfEngine {
                                         dest = dest,
                                         payload = payload,
                                         offsetXPt = offsetXPt,
-                                        offsetYPt = offsetYPt
+                                        offsetYPt = offsetYPt,
+                                        normalTypeface = normalTf,
+                                        boldTypeface = boldTf,
+                                        inkColor = activeInk.argb,
+                                        fontSizeMultiplier = activeFont.sizeMultiplier
                                     )
                                     drawFormPage(form, pageIdx, drawCtx)
                                 } finally {

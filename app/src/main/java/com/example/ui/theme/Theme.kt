@@ -27,10 +27,10 @@ private val LightColorScheme = lightColorScheme(
     onBackground = TextPrimary,
     surface = PureWhite,
     onSurface = TextPrimary,
-    surfaceVariant = Color(0xFFEDF1F7),
+    surfaceVariant = Color(0xFFECF1F8),
     onSurfaceVariant = TextSecondary,
     outline = BorderSubtle,
-    outlineVariant = Color(0xFFE7ECF2),
+    outlineVariant = HairlineSubtle,
     error = ErrorRed,
     errorContainer = ErrorContainer
 )
@@ -41,26 +41,26 @@ private val DarkColorScheme = darkColorScheme(
     primaryContainer = DarkSurfaceVariant,
     onPrimaryContainer = DarkOnSurface,
     secondary = DarkSecondary,
-    onSecondary = PosOrangeDark,
-    secondaryContainer = Color(0xFF56250D),
-    onSecondaryContainer = Color(0xFFFFDBCB),
-    tertiary = Color(0xFF7FD9B3),
-    onTertiary = Color(0xFF003824),
+    onSecondary = Color(0xFF3E1800),
+    secondaryContainer = Color(0xFF562300),
+    onSecondaryContainer = Color(0xFFFFDCC4),
+    tertiary = Color(0xFF7ADFB5),
+    onTertiary = Color(0xFF003823),
     background = DarkBackground,
     onBackground = DarkOnSurface,
     surface = DarkSurface,
     onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
-    outline = Color(0xFF33495E),
-    outlineVariant = Color(0xFF25384C)
+    outline = Color(0xFF2B4361),
+    outlineVariant = Color(0xFF1F334C)
 )
 
 private val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

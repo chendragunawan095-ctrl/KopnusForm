@@ -111,7 +111,11 @@ class LoanRepository(private val dao: LoanDao) {
                 mengetahuiNama = defaults.mengetahuiNama.take(120),
                 mengetahuiJabatan = defaults.mengetahuiJabatan.take(120),
                 kacabNama = defaults.kacabNama.ifBlank { defaults.mengetahuiNama }.take(120),
+                kacabNik = defaults.kacabNik.take(60),
                 kacabNoRek = defaults.kacabNoRek.take(60),
+                aoSignature = defaults.aoSignature,
+                adminSignature = defaults.adminSignature,
+                kacabSignature = defaults.kacabSignature,
                 updatedAtMillis = System.currentTimeMillis()
             )
         )
@@ -176,7 +180,11 @@ class LoanRepository(private val dao: LoanDao) {
         mengetahuiNama = mengetahuiNama,
         mengetahuiJabatan = mengetahuiJabatan,
         kacabNama = kacabNama,
+        kacabNik = kacabNik,
         kacabNoRek = kacabNoRek,
+        aoSignature = aoSignature,
+        adminSignature = adminSignature,
+        kacabSignature = kacabSignature,
         updatedAtMillis = updatedAtMillis
     )
 }

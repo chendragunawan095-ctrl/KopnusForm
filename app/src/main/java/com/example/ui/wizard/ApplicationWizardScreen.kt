@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.FormKeys
+import com.example.model.PdfFontOption
 import com.example.ui.EditorState
 import com.example.ui.theme.KopnusNavy
 import com.example.ui.theme.PosOrange
@@ -67,6 +68,8 @@ private val wizardStepLabels = listOf(
 @Composable
 fun ApplicationWizardScreen(
     editor: EditorState,
+    selectedFont: PdfFontOption,
+    onSelectFont: (PdfFontOption) -> Unit,
     onUpdateField: (String, String) -> Unit,
     onToggleForm: (String) -> Unit,
     onSelectAllForms: () -> Unit,
@@ -218,7 +221,7 @@ fun ApplicationWizardScreen(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 wizardStepLabels.forEachIndexed { idx, label ->
@@ -227,9 +230,11 @@ fun ApplicationWizardScreen(
                         selected = selected,
                         onClick = { onStepChange(idx) },
                         label = { Text(label) },
+                        shape = RoundedCornerShape(999.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = KopnusNavy,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = Color.White,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                         )
                     )
                 }
@@ -253,6 +258,8 @@ fun ApplicationWizardScreen(
                                 else -> StepPilihFormulirCetak(
                                     payload = editor.payload,
                                     selectedForms = editor.selectedForms,
+                                    selectedFont = selectedFont,
+                                    onSelectFont = onSelectFont,
                                     onToggleForm = onToggleForm,
                                     onSelectAll = onSelectAllForms,
                                     onOpenPreview = onPreviewPdf,
