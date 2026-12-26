@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
@@ -72,3 +72,15 @@ jobs:
           path: apk-output/KopnusForm-Offline.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: KopnusForm Offline v1.0.${{ github.run_number }}
+          body: |
+            File APK siap instal untuk **KopnusForm** (100% offline, 14 formulir PDF A4 Kopnuspos, logo KOPNUSPOS terbaru).
+
+            Unduh **KopnusForm-Offline.apk** di bawah lalu instal langsung di HP Android.
+          files: apk-output/KopnusForm-Offline.apk
+          make_latest: "true"
